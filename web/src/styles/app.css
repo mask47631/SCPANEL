@@ -221,6 +221,17 @@
   justify-content: center;
 }
 
+/* 需游戏内前置的按钮组：与常规组拉开距离，视觉上降一级 */
+.btn-groups-cond {
+  margin-top: 0.88rem;
+  padding-top: 0.88rem;
+  border-top: 0.0625rem solid var(--cell-off);
+}
+
+.btn-groups-cond .btn-group-h {
+  color: var(--dim);
+}
+
 .btn-group {
   display: flex;
   flex-direction: column;

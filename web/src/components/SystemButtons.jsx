@@ -73,15 +73,49 @@ export const BUTTONS = [
     on: (v) => opt(v, 'state', 'doors', 'open_state') === 'DOOR_OPEN_STATE_OPENED',
   },
   {
+    id: 'master',
+    label: '主模式',
+    icon: 'mode',
+    action: 'v_master_mode_cycle',
+    scope: 'ship',
+    // 默认键位是长按 B，在 SCM / NAV 之间切换。
+    // 遥测有 master_mode.mode 与 spooled，能准确判断激活态。
+    on: (v) => {
+      const m = opt(v, 'state', 'master_mode')
+      return !!m && m.spooled === true
+    },
+  },
+  {
+    id: 'mode',
+    label: '操作模式',
+    icon: 'menu',
+    action: 'v_operator_mode_cycle_forward',
+    scope: 'ship',
+    on: () => false,
+  },
+  {
     id: 'quantum',
     label: '量子',
     icon: 'quantum',
     action: 'v_toggle_qdrive_engagement',
     scope: 'ship',
+    // 这是量子旅行的最后一步（默认键位是长按左键），不是长按 B。
+    // 长按 B 是切换主模式，见上面的「主模式」按钮。
+    need: '需先切到 NAV 模式、选好目的地并完成校准',
     on: (v) => {
       const s = opt(v, 'state', 'quantum_travel', 'state')
       return !!s && s !== 'QUANTUM_TRAVEL_STATE_OFF' && s !== 'QUANTUM_TRAVEL_STATE_UNSPECIFIED'
     },
+  },
+  {
+    id: 'atc',
+    label: 'ATC',
+    icon: 'hail',
+    action: 'v_atc_request',
+    scope: 'ship',
+    // 默认键位是 Alt+N，联系塔台请求着陆或起飞许可。
+    need: '需在着陆点 5–7 公里范围内',
+    on: () => false,
   },
   {
     id: 'ping',
@@ -106,22 +140,17 @@ export const BUTTONS = [
     icon: 'dock',
     action: 'v_toggle_docking_request',
     scope: 'ship',
+    need: '需已飞到可停靠范围内',
     on: () => false,
   },
   {
     id: 'hail',
     label: '呼叫',
-    icon: 'hail',
+    icon: 'link',
     action: 'v_target_hail',
     scope: 'ship',
-    on: () => false,
-  },
-  {
-    id: 'mode',
-    label: '模式',
-    icon: 'mode',
-    action: 'v_operator_mode_cycle_forward',
-    scope: 'ship',
+    // 默认没有键位绑定；对当前锁定的目标发起通讯呼叫，不是联系塔台。
+    need: '需先在游戏内锁定目标',
     on: () => false,
   },
   {
@@ -254,8 +283,16 @@ export const DANGER_BUTTONS = [
 export const GROUPS = [
   { id: 'power', label: '电力', ids: ['power', 'shield', 'thrust', 'weapon'] },
   { id: 'hull', label: '船体', ids: ['gear', 'lights', 'doors'] },
-  { id: 'nav', label: '航行', ids: ['quantum', 'ping', 'ready', 'dock', 'hail', 'mode'] },
+  { id: 'flight', label: '飞行', ids: ['master', 'mode', 'ready', 'ping'] },
   { id: 'role', label: '角色', ids: ['mobiglas', 'starmap', 'visor'] },
+]
+
+/**
+ * 需游戏内前置条件的按钮：面板无法独立完成，点了可能没反应。
+ * 单独成区并带说明，避免用户以为「点了就该立刻生效」。
+ */
+export const CONDITIONAL_GROUPS = [
+  { id: 'cond', label: '需游戏内前置', ids: ['quantum', 'atc', 'dock', 'hail'] },
 ]
 
 /**
@@ -312,7 +349,9 @@ function Button({ b, ctx, isDanger, onTrigger, onDanger, busy }) {
           ? `当前游戏版本未提供动作 ${b.action}`
           : !ctxOk
             ? '当前情境不可用'
-            : b.action
+            : b.need
+              ? `${b.need}\n动作：${b.action}`
+              : b.action
       }
       onClick={() => {
         if (isDanger) onDanger(b)
@@ -325,28 +364,32 @@ function Button({ b, ctx, isDanger, onTrigger, onDanger, busy }) {
   )
 }
 
-/** 常规系统按钮：电力 / 船体 / 航行 / 角色 */
+/** 常规系统按钮：即时生效的四组 + 需游戏内前置的一组 */
 export default function SystemButtons({ frame, actions, onTrigger, busy }) {
   const ctx = buildCtx(frame, actions)
   const byId = new Map(BUTTONS.map((b) => [b.id, b]))
 
-  return (
-    <div className="btn-groups">
-      {GROUPS.map((g) => {
-        const items = g.ids.map((id) => byId.get(id)).filter(Boolean)
-        if (items.length === 0) return null
-        return (
-          <div className="btn-group" key={g.id}>
-            <div className="btn-group-h">{g.label}</div>
-            <div className="btns">
-              {items.map((b) => (
-                <Button key={b.id} b={b} ctx={ctx} onTrigger={onTrigger} busy={busy} />
-              ))}
-            </div>
+  const renderGroups = (groups) =>
+    groups.map((g) => {
+      const items = g.ids.map((id) => byId.get(id)).filter(Boolean)
+      if (items.length === 0) return null
+      return (
+        <div className="btn-group" key={g.id}>
+          <div className="btn-group-h">{g.label}</div>
+          <div className="btns">
+            {items.map((b) => (
+              <Button key={b.id} b={b} ctx={ctx} onTrigger={onTrigger} busy={busy} />
+            ))}
           </div>
-        )
-      })}
-    </div>
+        </div>
+      )
+    })
+
+  return (
+    <>
+      <div className="btn-groups">{renderGroups(GROUPS)}</div>
+      <div className="btn-groups btn-groups-cond">{renderGroups(CONDITIONAL_GROUPS)}</div>
+    </>
   )
 }
 
