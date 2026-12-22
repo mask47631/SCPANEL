@@ -47,6 +47,7 @@ var (
 	pSendMessage      = user32.NewProc("SendMessageW")
 	pPostQuitMessage  = user32.NewProc("PostQuitMessage")
 	pSetTimer         = user32.NewProc("SetTimer")
+	pPostMessage      = user32.NewProc("PostMessageW")
 	pMessageBox       = user32.NewProc("MessageBoxW")
 	pGetWindowText    = user32.NewProc("GetWindowTextW")
 	pFillRect         = user32.NewProc("FillRect")
@@ -308,7 +309,16 @@ func Run(a App) {
 	pShowWindow.Call(hwnd, swShow)
 	pUpdateWindow.Call(hwnd)
 
-	pSetTimer.Call(hwnd, idTimer, 1000, 0)
+	// 不用 SetTimer：实测出现过界面线程空闲在 GetMessage、但 WM_TIMER 不再触发的情况
+	// （定时器失效而消息循环本身正常），表现为窗口「未响应」。
+	// 改由协程 PostMessage 驱动——异步投递，消息循环活着就一定会处理，不依赖定时器语义。
+	go func() {
+		t := time.NewTicker(time.Second)
+		defer t.Stop()
+		for range t.C {
+			pPostMessage.Call(hwnd, wmTimer, idTimer, 0)
+		}
+	}()
 
 	// 启动后立刻检查一次更新
 	go func() { /* 主程序已负责；这里仅占位避免误用 */ }()
@@ -519,12 +529,8 @@ func refresh() {
 	if mainApp == nil || ctrlInfo == 0 {
 		return
 	}
-	start := time.Now()
-	defer func() {
-		if d := time.Since(start); d > 300*time.Millisecond {
-			fmt.Printf("[ui] refresh 耗时 %v\n", d)
-		}
-	}()
+	// 不写 stdout：界面线程上写满的管道会永久阻塞。
+	// 耗时监测改由看门狗负责（它 dump 协程栈，信息更全）。
 	info := mainApp.Info()
 
 	lines := []string{
