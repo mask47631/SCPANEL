@@ -233,10 +233,29 @@
   color: var(--dim);
 }
 
-/* 表情选择框：34 个表情排成网格 */
+/* 表情选择框：34 个表情分两组排成网格 */
 .modal-emote {
   width: min(52rem, 100%);
-  height: min(34rem, 100%);
+  height: min(38rem, 100%);
+}
+
+.emote-sec + .emote-sec {
+  margin-top: 1.06rem;
+}
+
+.emote-sec-h {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.69rem;
+  letter-spacing: 0.14em;
+  color: var(--dim);
+  margin-bottom: 0.5rem;
+}
+
+.emote-sec-n {
+  font-family: var(--mono);
+  letter-spacing: 0;
 }
 
 .emote-grid {

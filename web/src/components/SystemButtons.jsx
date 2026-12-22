@@ -4,42 +4,53 @@ import Icon from './Icon'
 /** 表情按钮的伪动作名：点击不触发动作，而是打开选择框 */
 export const EMOTE_PICKER = '__emote_picker__'
 
-/** 34 个表情动作，显示名用中文 */
+/**
+ * 34 个表情动作，显示名用中文。
+ * 分两组：动作（肢体动作）与表情（情绪反应），选择框里分开显示。
+ */
 export const EMOTES = [
-  { action: 'emote_agree', label: '同意' },
-  { action: 'emote_angry', label: '生气' },
-  { action: 'emote_atease', label: '稍息' },
-  { action: 'emote_attention', label: '立正' },
-  { action: 'emote_blah', label: '废话' },
-  { action: 'emote_bored', label: '无聊' },
-  { action: 'emote_bow', label: '鞠躬' },
-  { action: 'emote_burp', label: '打嗝' },
-  { action: 'emote_cheer', label: '欢呼' },
-  { action: 'emote_chicken', label: '小鸡' },
-  { action: 'emote_clap', label: '鼓掌' },
-  { action: 'emote_come', label: '过来' },
-  { action: 'emote_cry', label: '哭泣' },
-  { action: 'emote_dance', label: '跳舞' },
-  { action: 'emote_disagree', label: '反对' },
-  { action: 'emote_failure', label: '失败' },
-  { action: 'emote_flex', label: '秀肌肉' },
-  { action: 'emote_flirt', label: '调情' },
-  { action: 'emote_gasp', label: '倒吸气' },
-  { action: 'emote_gloat', label: '幸灾乐祸' },
-  { action: 'emote_greet', label: '问候' },
-  { action: 'emote_laugh', label: '大笑' },
-  { action: 'emote_launch', label: '发射' },
-  { action: 'emote_point', label: '指向' },
-  { action: 'emote_rude', label: '无礼' },
-  { action: 'emote_salute', label: '敬礼' },
-  { action: 'emote_sit', label: '坐下' },
-  { action: 'emote_sleep', label: '睡觉' },
-  { action: 'emote_smell', label: '闻' },
-  { action: 'emote_taunt', label: '嘲讽' },
-  { action: 'emote_threaten', label: '威胁' },
-  { action: 'emote_wait', label: '等待' },
-  { action: 'emote_wave', label: '挥手' },
-  { action: 'emote_whistle', label: '吹口哨' },
+  // ---- 动作：肢体动作 ----
+  { action: 'emote_attention', label: '立正', group: 'action' },
+  { action: 'emote_atease', label: '稍息', group: 'action' },
+  { action: 'emote_bow', label: '鞠躬', group: 'action' },
+  { action: 'emote_clap', label: '鼓掌', group: 'action' },
+  { action: 'emote_come', label: '过来', group: 'action' },
+  { action: 'emote_dance', label: '跳舞', group: 'action' },
+  { action: 'emote_flex', label: '秀肌肉', group: 'action' },
+  { action: 'emote_launch', label: '发射', group: 'action' },
+  { action: 'emote_point', label: '指向', group: 'action' },
+  { action: 'emote_salute', label: '敬礼', group: 'action' },
+  { action: 'emote_sit', label: '坐下', group: 'action' },
+  { action: 'emote_sleep', label: '睡觉', group: 'action' },
+  { action: 'emote_smell', label: '闻', group: 'action' },
+  { action: 'emote_wave', label: '挥手', group: 'action' },
+  { action: 'emote_whistle', label: '吹口哨', group: 'action' },
+  // ---- 表情：情绪反应 ----
+  { action: 'emote_agree', label: '同意', group: 'emote' },
+  { action: 'emote_angry', label: '生气', group: 'emote' },
+  { action: 'emote_blah', label: '废话', group: 'emote' },
+  { action: 'emote_bored', label: '无聊', group: 'emote' },
+  { action: 'emote_burp', label: '打嗝', group: 'emote' },
+  { action: 'emote_cheer', label: '欢呼', group: 'emote' },
+  { action: 'emote_chicken', label: '小鸡', group: 'emote' },
+  { action: 'emote_cry', label: '哭泣', group: 'emote' },
+  { action: 'emote_disagree', label: '反对', group: 'emote' },
+  { action: 'emote_failure', label: '失败', group: 'emote' },
+  { action: 'emote_flirt', label: '调情', group: 'emote' },
+  { action: 'emote_gasp', label: '倒吸气', group: 'emote' },
+  { action: 'emote_gloat', label: '幸灾乐祸', group: 'emote' },
+  { action: 'emote_greet', label: '问候', group: 'emote' },
+  { action: 'emote_laugh', label: '大笑', group: 'emote' },
+  { action: 'emote_rude', label: '无礼', group: 'emote' },
+  { action: 'emote_taunt', label: '嘲讽', group: 'emote' },
+  { action: 'emote_threaten', label: '威胁', group: 'emote' },
+  { action: 'emote_wait', label: '等待', group: 'emote' },
+]
+
+/** 表情选择框的分组标题 */
+export const EMOTE_GROUPS = [
+  { id: 'action', label: '动作' },
+  { id: 'emote', label: '表情' },
 ]
 
 /**
@@ -298,6 +309,7 @@ export const BUTTONS = [
     id: 'emote',
     label: '表情',
     icon: 'emote',
+    tip: '选择动作或表情',
     // 特殊：点击打开选择框，选中后才触发具体表情动作。
     action: '__emote_picker__',
     // 表情只在步行 / EVA 时可用，坐进驾驶舱游戏会返回 MAP_INACTIVE。
@@ -465,13 +477,11 @@ function buildCtx(frame, actions) {
  * 危险按钮额外用红色，但仍受「不可用＝灰」约束。
  */
 function Button({ b, ctx, isDanger, onTrigger, onDanger, onEmote, busy }) {
-  // 表情按钮是「打开选择框」的入口，自身不对应任何游戏动作，
-  // 所以不能按「清单里没有这个动作」判为不可用——
-  // 只要清单里有任意一个表情动作，它就是可用的。
+  // 动作必须在运行时清单里才算可用。
+  // 不能用「清单为空就当作都有」兜底：游戏没连上时清单是空的，
+  // 那样会让所有按钮都可点，点了发出去也没人执行。
   const known =
-    b.action === EMOTE_PICKER
-      ? ctx.actionSet.size === 0 || ctx.hasEmote
-      : ctx.actionSet.size === 0 || ctx.actionSet.has(b.action)
+    b.action === EMOTE_PICKER ? ctx.hasEmote : ctx.actionSet.has(b.action)
   // 作用域：
   //   player —— 任何时候都可用（终端、星图、面罩）
   //   foot   —— 只在非坐姿时可用（表情：坐进驾驶舱游戏返回 MAP_INACTIVE）
@@ -498,15 +508,19 @@ function Button({ b, ctx, isDanger, onTrigger, onDanger, onEmote, busy }) {
       className={cls}
       disabled={!available || isBusy}
       title={
-        !known
-          ? `当前游戏版本未提供动作 ${b.action}`
+        ctx.actionSet.size === 0
+          ? '未获取到游戏动作清单（游戏未运行或遥测未连接）'
+          : !known
+            ? `当前游戏版本未提供动作 ${b.action}`
           : !ctxOk
             ? b.scope === 'foot'
               ? '坐进驾驶舱后不可用（表情只能在步行时做）'
               : '当前情境不可用'
-            : b.need
-              ? `${b.need}\n动作：${b.action}`
-              : b.action
+            : b.tip
+              ? b.tip
+              : b.need
+                ? `${b.need}\n动作：${b.action}`
+                : b.action
       }
       onClick={() => {
         if (isDanger) onDanger(b)
