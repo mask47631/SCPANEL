@@ -7,8 +7,10 @@ import { FlightEnv, Location, Account, Contract, Performance } from './InfoBlock
 
 /**
  * 面板主体
- * 各区块按「有没有数据」决定是否渲染：
- * 步行时没有 vehicle，飞行仪表与武器区块直接不出现，而不是显示一堆 0。
+ *
+ * 所有区块**始终渲染**，无数据时由各组件显示占位（'-' 或「未乘载具」），
+ * 而不是整块消失。整块消失会让上下飞船时布局跳动，
+ * 面板是给人在驾驶舱里扫一眼用的，位置稳定比省空间重要。
  */
 export default function Panel({ frame, actions, dangerous, onTrigger, onDanger, onEmote, busy }) {
   const vehicle = opt(frame, 'vehicle')
@@ -63,13 +65,11 @@ export default function Panel({ frame, actions, dangerous, onTrigger, onDanger, 
         </div>
       </header>
 
-      {/* 告警灯：仅在有载具时显示 */}
-      {vehicle && (
-        <section className="p-sec">
-          <div className="block-h">告警</div>
-          <Annunciator vehicle={vehicle} />
-        </section>
-      )}
+      {/* 告警灯：无载具时全部暗态占位，保持高度不变 */}
+      <section className="p-sec">
+        <div className="block-h">告警</div>
+        <Annunciator vehicle={vehicle} />
+      </section>
 
       {/* 系统按钮 */}
       <section className="p-sec">
@@ -86,36 +86,33 @@ export default function Panel({ frame, actions, dangerous, onTrigger, onDanger, 
       {/* 主体两栏 */}
       <div className="p-body">
         <div className="p-col">
-          {vehicle && (
-            <div className="block">
-              <div className="block-h">可调量</div>
-              <div className="bars">
-                <SegBar label="护盾" value={opt(shields, 'level')} cells={40} />
-                <SegBar label="氢燃料" value={opt(inst, 'hydrogen_fuel')} cells={24} />
-                <SegBar label="量子燃料" value={opt(inst, 'quantum_fuel')} cells={12} />
-                <SegBar label="推进储备" value={opt(inst, 'boost', 'reserves')} cells={10} />
-              </div>
+          {/* 无载具时各条显示 '-'，条本身压暗，高度不变 */}
+          <div className="block">
+            <div className="block-h">可调量</div>
+            <div className="bars">
+              <SegBar label="护盾" value={opt(shields, 'level')} cells={40} />
+              <SegBar label="氢燃料" value={opt(inst, 'hydrogen_fuel')} cells={24} />
+              <SegBar label="量子燃料" value={opt(inst, 'quantum_fuel')} cells={12} />
+              <SegBar label="推进储备" value={opt(inst, 'boost', 'reserves')} cells={10} />
             </div>
-          )}
+          </div>
 
-          {vitals && (
-            <div className="block">
-              <div className="block-h">不可调量</div>
-              <div className="bars">
-                {vehicle && <ContBar label="船体" value={opt(vehicle, 'state', 'health')} />}
-                <GaugeBar label="生命" gauge={opt(vitals, 'health')} />
-                <GaugeBar label="氧气" gauge={opt(vitals, 'oxygen')} />
-                <GaugeBar label="饱食" gauge={opt(vitals, 'hunger')} />
-                <GaugeBar label="口渴" gauge={opt(vitals, 'thirst')} />
-              </div>
+          <div className="block">
+            <div className="block-h">不可调量</div>
+            <div className="bars">
+              <ContBar label="船体" value={opt(vehicle, 'state', 'health')} />
+              <GaugeBar label="生命" gauge={opt(vitals, 'health')} />
+              <GaugeBar label="氧气" gauge={opt(vitals, 'oxygen')} />
+              <GaugeBar label="饱食" gauge={opt(vitals, 'hunger')} />
+              <GaugeBar label="口渴" gauge={opt(vitals, 'thirst')} />
             </div>
-          )}
+          </div>
 
           <Weapons frame={frame} />
         </div>
 
         <div className="p-col">
-          {seated && <FlightEnv frame={frame} />}
+          <FlightEnv frame={frame} />
           <Contract frame={frame} />
           <Location frame={frame} />
           <Account frame={frame} />

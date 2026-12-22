@@ -207,6 +207,13 @@
   min-width: 0;
 }
 
+/* 区块占位：无数据时占住位置，避免上下飞船时布局跳动 */
+.block-empty {
+  font-size: calc(0.75rem * var(--ts));
+  color: var(--dim);
+  padding: 0.25rem 0;
+}
+
 .bars {
   display: grid;
   gap: 0.62rem;

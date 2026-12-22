@@ -7,13 +7,19 @@ import { opt, weaponName, enumName, fmtInt } from '../lib/telemetry'
  */
 export default function Weapons({ frame }) {
   const w = opt(frame, 'weapons')
-  if (!w) return null
-
-  const list = Array.isArray(w.weapons) ? w.weapons : []
-  const cms = Array.isArray(w.countermeasures) ? w.countermeasures : []
-  if (list.length === 0 && cms.length === 0) return null
-
+  const list = w && Array.isArray(w.weapons) ? w.weapons : []
+  const cms = w && Array.isArray(w.countermeasures) ? w.countermeasures : []
   const powered = list.filter((x) => x && x.is_powered === true).length
+
+  // 无数据时渲染占位块而不是整块消失：整块消失会让上下飞船时布局跳动。
+  if (list.length === 0 && cms.length === 0) {
+    return (
+      <div className="block">
+        <div className="block-h">武器</div>
+        <div className="block-empty">未乘载具</div>
+      </div>
+    )
+  }
 
   return (
     <div className="block">

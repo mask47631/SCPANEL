@@ -58,7 +58,15 @@ export function FlightEnv({ frame }) {
     if (typeof vitals.pressure === 'number') push('气压', vitals.pressure.toFixed(2) + ' atm')
   }
 
-  if (rows.length === 0) return null
+  // 无数据时渲染占位块而不是整块消失：整块消失会让上下飞船时布局跳动。
+  if (rows.length === 0) {
+    return (
+      <div className="block">
+        <div className="block-h">飞行与环境</div>
+        <div className="block-empty">未乘载具</div>
+      </div>
+    )
+  }
 
   return (
     <div className="block">
