@@ -9,6 +9,7 @@ package ui
 import (
 	"fmt"
 	"os/exec"
+	"runtime"
 	"strings"
 	"sync"
 	"syscall"
@@ -250,6 +251,18 @@ func u16(s string) *uint16 { return windows.StringToUTF16Ptr(s) }
 // Run 创建窗口并进入消息循环，阻塞到窗口关闭。
 func Run(a App) {
 	mainApp = a
+
+	// 必须把当前协程钉在一个 OS 线程上。
+	//
+	// Win32 窗口属于**创建它的 OS 线程**，消息也投递到那个线程的队列。
+	// Go 的协程会在 OS 线程之间迁移——一旦 ui.Run 在创建窗口后被调度到
+	// 别的线程，PostMessage 仍投给原线程，而 GetMessage 在新线程上取，
+	// 于是永远取不到消息，窗口就「未响应」了。
+	//
+	// 这解释了之前反复出现的卡死：有时正常、有时卡死，取决于调度。
+	// 也解释了为什么改用 PostMessage 没用——根因不在投递方式。
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
 
 	hInst, _, _ := pGetModuleHandle.Call(0)
 
