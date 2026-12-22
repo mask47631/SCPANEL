@@ -43,18 +43,15 @@ export function ContBar({ label, value, digits = 0, suffix = '%' }) {
   )
 }
 
-/** Gauge 结构的连续条（health / oxygen 等） */
-export function GaugeBar({ label, gauge, digits = 0, suffix = '' }) {
+/**
+ * Gauge 结构的连续条（health / oxygen 等）。
+ *
+ * 读数统一用百分比：Gauge 的 max 语义不统一（体温 max=100 其实是摄氏度），
+ * 显示 "100 / 100" 既啰嗦又容易误读。百分比对所有生命体征都成立。
+ */
+export function GaugeBar({ label, gauge, digits = 0 }) {
   const r = gaugeRatio(gauge)
   const na = r === undefined
-  const cur = opt(gauge, 'current')
-  const max = opt(gauge, 'max')
-  // max 语义不明的字段（如体温 max=100）不要用条渲染
-  const text = na
-    ? '-'
-    : suffix === '%'
-      ? fmtPct(r, digits)
-      : `${typeof cur === 'number' ? cur.toFixed(digits) : '-'}${max ? ' / ' + max : ''}`
 
   return (
     <div className="bar-row">
@@ -62,7 +59,7 @@ export function GaugeBar({ label, gauge, digits = 0, suffix = '' }) {
       <div className="bar">
         <i style={{ width: na ? '0%' : (r * 100).toFixed(2) + '%' }} />
       </div>
-      <span className="v">{text}</span>
+      <span className={'v' + (na ? ' na' : '')}>{na ? '-' : fmtPct(r, digits)}</span>
     </div>
   )
 }

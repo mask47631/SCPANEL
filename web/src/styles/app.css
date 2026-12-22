@@ -228,6 +228,16 @@
   justify-content: center;
 }
 
+/* 第一行按钮整体放大 50%（6rem → 9rem，图标同步放大） */
+.btn-groups-lg {
+  --btn: 9rem;
+  --icon: 2.82rem;
+}
+
+.btn-groups-lg .btn {
+  gap: 0.84rem;
+}
+
 /* 第二行：角色 + 需游戏内前置 */
 .btn-groups-row2 {
   margin-top: 0.88rem;

@@ -424,11 +424,11 @@ export const GROUPS = [
   { id: 'power', label: '电力', ids: ['ready', 'power', 'shield', 'thrust', 'weapon'] },
   { id: 'hull', label: '船体', ids: ['gear', 'lights', 'doors'] },
   { id: 'flight', label: '飞行', ids: ['master', 'mode', 'vtol', 'transform', 'ping'] },
-  { id: 'assist', label: '辅助', ids: ['coupled', 'gsafe', 'stability', 'prox', 'gimbal', 'stagger', 'atc'] },
 ]
 
-/** 第二行：角色相关（含表情选择） */
-export const ROLE_GROUPS = [
+/** 第二行：辅助 / 角色 / 需游戏内前置 */
+export const ROW2_GROUPS = [
+  { id: 'assist', label: '辅助', ids: ['coupled', 'gsafe', 'stability', 'prox', 'gimbal', 'stagger', 'atc'] },
   { id: 'role', label: '角色', ids: ['mobiglas', 'starmap', 'visor', 'emote'] },
 ]
 
@@ -567,9 +567,10 @@ export default function SystemButtons({ frame, actions, onTrigger, onEmote, busy
 
   return (
     <>
-      <div className="btn-groups">{renderGroups(GROUPS)}</div>
+      {/* 第一行按钮放大 50%，是最常用的一排 */}
+      <div className="btn-groups btn-groups-lg">{renderGroups(GROUPS)}</div>
       <div className="btn-groups btn-groups-row2">
-        {renderGroups(ROLE_GROUPS)}
+        {renderGroups(ROW2_GROUPS)}
         {renderGroups(CONDITIONAL_GROUPS)}
       </div>
     </>

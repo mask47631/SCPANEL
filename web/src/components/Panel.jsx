@@ -104,9 +104,9 @@ export default function Panel({ frame, actions, dangerous, onTrigger, onDanger, 
               <div className="bars">
                 {vehicle && <ContBar label="船体" value={opt(vehicle, 'state', 'health')} />}
                 <GaugeBar label="生命" gauge={opt(vitals, 'health')} />
-                <GaugeBar label="氧气" gauge={opt(vitals, 'oxygen')} suffix="%" />
-                <GaugeBar label="饱食" gauge={opt(vitals, 'hunger')} suffix="%" />
-                <GaugeBar label="口渴" gauge={opt(vitals, 'thirst')} suffix="%" />
+                <GaugeBar label="氧气" gauge={opt(vitals, 'oxygen')} />
+                <GaugeBar label="饱食" gauge={opt(vitals, 'hunger')} />
+                <GaugeBar label="口渴" gauge={opt(vitals, 'thirst')} />
               </div>
             </div>
           )}
