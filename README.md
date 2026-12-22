@@ -52,7 +52,27 @@ npm run build
 
 # exe
 cd ..
-go build -ldflags="-s -w -X main.version=0.1.0" -o scpanel.exe ./cmd/scpanel
+go build -ldflags="-s -w -H=windowsgui -X main.version=0.1.0" -o scpanel.exe ./cmd/scpanel
+```
+
+`-H=windowsgui` 把可执行文件切成 GUI 子系统，双击运行时不会再弹出一个 CMD 窗口。
+调试时如果想在终端里看日志，去掉这个参数即可（exe 窗口内的日志面板不受影响）。
+
+### 图标
+
+exe 的图标来自 `assets/icon.ico`，已通过 `cmd/scpanel/rsrc_windows_amd64.syso`
+嵌入二进制（提交在仓库里，构建时无需额外工具）。窗口标题栏与任务栏图标
+由 `internal/ui/win.go` 在注册窗口类时从该资源加载。
+
+网站图标是 `web/public/icon.svg`，两者同款。改动图标后需要重新生成资源：
+
+```bash
+# 1. 把 icon.svg 渲染成多尺寸 PNG（需要 Playwright 或任意 SVG 渲染工具）
+# 2. 打包成 ico
+go run -tags mkico ./tools/mkico assets/icon.ico assets/icon-png/icon-*.png
+# 3. 生成资源文件
+go install github.com/akavel/rsrc@latest
+rsrc -ico assets/icon.ico -o cmd/scpanel/rsrc_windows_amd64.syso
 ```
 
 `internal/pb/` 下的 gRPC 代码已随仓库提交，克隆后无需 protoc 即可编译。
@@ -87,6 +107,12 @@ git push origin v0.1.0
 ```bash
 go build -tags probe -o probe.exe ./cmd/probe   # SC_PASS=<遥测口令> ./probe.exe -actions
 go build -tags shot  -o shot.exe  ./cmd/shot    # ./shot.exe -list
+```
+
+`tools/verify` 用来验证发布版的两个硬要求——双击启动不弹 CMD 窗口、窗口图标已加载：
+
+```bash
+go run -tags verify ./tools/verify ./scpanel.exe
 ```
 
 ## 许可

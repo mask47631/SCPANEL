@@ -11,8 +11,8 @@ import (
 	"os/exec"
 	"strings"
 	"sync"
-	"time"
 	"syscall"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -34,30 +34,31 @@ var (
 	gdi32    = windows.NewLazySystemDLL("gdi32.dll")
 	kernel32 = windows.NewLazySystemDLL("kernel32.dll")
 
-	pRegisterClassEx = user32.NewProc("RegisterClassExW")
-	pCreateWindowEx  = user32.NewProc("CreateWindowExW")
-	pDefWindowProc   = user32.NewProc("DefWindowProcW")
-	pShowWindow      = user32.NewProc("ShowWindow")
-	pUpdateWindow    = user32.NewProc("UpdateWindow")
-	pGetMessage      = user32.NewProc("GetMessageW")
-	pTranslateMsg    = user32.NewProc("TranslateMessage")
-	pDispatchMsg     = user32.NewProc("DispatchMessageW")
-	pSendMessage     = user32.NewProc("SendMessageW")
-	pPostQuitMessage = user32.NewProc("PostQuitMessage")
-	pSetTimer        = user32.NewProc("SetTimer")
-	pMessageBox      = user32.NewProc("MessageBoxW")
-	pGetWindowText   = user32.NewProc("GetWindowTextW")
-	pFillRect        = user32.NewProc("FillRect")
-	pFrameRect       = user32.NewProc("FrameRect")
-	pDrawText        = user32.NewProc("DrawTextW")
-	pSetBkMode       = gdi32.NewProc("SetBkMode")
-	pSetTextColor    = gdi32.NewProc("SetTextColor")
-	pSetBkColor      = gdi32.NewProc("SetBkColor")
+	pRegisterClassEx  = user32.NewProc("RegisterClassExW")
+	pLoadImage        = user32.NewProc("LoadImageW")
+	pCreateWindowEx   = user32.NewProc("CreateWindowExW")
+	pDefWindowProc    = user32.NewProc("DefWindowProcW")
+	pShowWindow       = user32.NewProc("ShowWindow")
+	pUpdateWindow     = user32.NewProc("UpdateWindow")
+	pGetMessage       = user32.NewProc("GetMessageW")
+	pTranslateMsg     = user32.NewProc("TranslateMessage")
+	pDispatchMsg      = user32.NewProc("DispatchMessageW")
+	pSendMessage      = user32.NewProc("SendMessageW")
+	pPostQuitMessage  = user32.NewProc("PostQuitMessage")
+	pSetTimer         = user32.NewProc("SetTimer")
+	pMessageBox       = user32.NewProc("MessageBoxW")
+	pGetWindowText    = user32.NewProc("GetWindowTextW")
+	pFillRect         = user32.NewProc("FillRect")
+	pFrameRect        = user32.NewProc("FrameRect")
+	pDrawText         = user32.NewProc("DrawTextW")
+	pSetBkMode        = gdi32.NewProc("SetBkMode")
+	pSetTextColor     = gdi32.NewProc("SetTextColor")
+	pSetBkColor       = gdi32.NewProc("SetBkColor")
 	pCreateSolidBrush = gdi32.NewProc("CreateSolidBrush")
-	pCreatePen       = gdi32.NewProc("CreatePen")
-	pSelectObject    = gdi32.NewProc("SelectObject")
-	pDeleteObject    = gdi32.NewProc("DeleteObject")
-	pCreateFont      = gdi32.NewProc("CreateFontW")
+	pCreatePen        = gdi32.NewProc("CreatePen")
+	pSelectObject     = gdi32.NewProc("SelectObject")
+	pDeleteObject     = gdi32.NewProc("DeleteObject")
+	pCreateFont       = gdi32.NewProc("CreateFontW")
 
 	pDwmSetWindowAttribute = windows.NewLazySystemDLL("dwmapi.dll").NewProc("DwmSetWindowAttribute")
 
@@ -67,18 +68,18 @@ var (
 )
 
 const (
-	wsOverlapped  = 0x00CF0000
-	wsVisible     = 0x10000000
-	wsChild       = 0x40000000
-	wsTabStop     = 0x00010000
-	wsBorder      = 0x00800000
-	wsVScroll     = 0x00200000
+	wsOverlapped   = 0x00CF0000
+	wsVisible      = 0x10000000
+	wsChild        = 0x40000000
+	wsTabStop      = 0x00010000
+	wsBorder       = 0x00800000
+	wsVScroll      = 0x00200000
 	wsExClientEdge = 0x00000200
 
-	esMultiline  = 0x0004
-	esReadOnly   = 0x0800
+	esMultiline   = 0x0004
+	esReadOnly    = 0x0800
 	esAutoVScroll = 0x0040
-	esPassword   = 0x0020
+	esPassword    = 0x0020
 
 	ssLeft = 0x00000000
 
@@ -89,17 +90,17 @@ const (
 
 	odsSelected = 0x0001
 
-	dtCenter    = 0x00000001
-	dtVCenter   = 0x00000004
+	dtCenter     = 0x00000001
+	dtVCenter    = 0x00000004
 	dtSingleLine = 0x00000020
 
 	transparent = 1
 
-	wmDestroy      = 0x0002
-	wmCommand      = 0x0111
-	wmTimer        = 0x0113
-	wmSetFont      = 0x0030
-	wmDrawItem     = 0x002B
+	wmDestroy        = 0x0002
+	wmCommand        = 0x0111
+	wmTimer          = 0x0113
+	wmSetFont        = 0x0030
+	wmDrawItem       = 0x002B
 	wmCtlColorStatic = 0x0138
 	wmCtlColorEdit   = 0x0133
 	wmCtlColorBtn    = 0x0135
@@ -117,16 +118,16 @@ const (
 )
 
 const (
-	idInfo   = 1001
-	idPass   = 1002
-	idApply  = 1003
-	idLog    = 1004
-	idOpen   = 1005
-	idUpdate = 1006
-	idToken  = 1007
-	idLabel  = 1008
+	idInfo     = 1001
+	idPass     = 1002
+	idApply    = 1003
+	idLog      = 1004
+	idOpen     = 1005
+	idUpdate   = 1006
+	idToken    = 1007
+	idLabel    = 1008
 	idDownload = 1009
-	idTimer  = 1
+	idTimer    = 1
 )
 
 type wndClassEx struct {
@@ -173,26 +174,21 @@ type msg struct {
 }
 
 var (
-	mainApp    App
-	mainHwnd   uintptr
-	ctrlInfo   uintptr
-	ctrlPass   uintptr
-	ctrlLog    uintptr
-	ctrlToken  uintptr
-	ctrlApply  uintptr
+	mainApp      App
+	mainHwnd     uintptr
+	ctrlInfo     uintptr
+	ctrlPass     uintptr
+	ctrlLog      uintptr
+	ctrlToken    uintptr
+	ctrlApply    uintptr
 	ctrlOpen     uintptr
 	ctrlUpdate   uintptr
 	ctrlDownload uintptr
 	ctrlLabel    uintptr
 
-	bgBrush     uintptr
-	whiteBrush  uintptr
-	// ctlColorBrush 是 WM_CTLCOLORxxx 返回的画刷；ctlColorHits 统计命中次数。
-	// 两者用于诊断「父窗口返回的画刷到底有没有被控件采用」。
-	ctlColorBrush uintptr
-	ctlColorHits  int
-	hFont       uintptr
-	hFontMono   uintptr
+	bgBrush   uintptr
+	hFont     uintptr
+	hFontMono uintptr
 
 	// 已下发到各控件的文本，避免定时刷新时重复 setText。
 	// 重复 setText 会清掉用户的选区——令牌框要靠选中才能复制。
@@ -225,8 +221,6 @@ func Run(a App) {
 
 	// 纯黑背景，与面板视觉一致
 	bgBrush, _, _ = pCreateSolidBrush.Call(0x00000000)
-	whiteBrush, _, _ = pCreateSolidBrush.Call(0x00FFFFFF)
-	ctlColorBrush = bgBrush
 
 	hFont, _, _ = pCreateFont.Call(
 		0, 0, 0, 0, 400, 0, 0, 0,
@@ -244,6 +238,8 @@ func Run(a App) {
 		style:         0x0003, // CS_HREDRAW | CS_VREDRAW
 		lpfnWndProc:   windows.NewCallback(wndProc),
 		hInstance:     hInst,
+		hIcon:         appIcon(hInst, 32),
+		hIconSm:       appIcon(hInst, 16),
 		hbrBackground: bgBrush,
 		lpszClassName: className,
 	}
@@ -471,7 +467,7 @@ func refresh() {
 	if setText(ctrlLog, strings.Join(logs, "\r\n")) {
 		// 只有内容真的变了才滚到底，否则会打断用户翻看历史
 		pSendMessage.Call(ctrlLog, 0x00B1, 0xFFFF, 0xFFFF) // EM_SETSEL
-		pSendMessage.Call(ctrlLog, 0x00B7, 0, 0)            // EM_SCROLLCARET
+		pSendMessage.Call(ctrlLog, 0x00B7, 0, 0)           // EM_SCROLLCARET
 	}
 }
 
@@ -485,6 +481,24 @@ func showWindow(h uintptr, show bool) {
 	} else {
 		pShowWindow.Call(h, 0) // SW_HIDE
 	}
+}
+
+// appIcon 从 exe 内嵌资源里取图标（由 rsrc 从 assets/icon.ico 生成，资源 ID 为 1）。
+// 取不到就返回 0，Windows 会退回默认图标，不影响窗口创建。
+func appIcon(hInst uintptr, size int) uintptr {
+	const (
+		imageIcon = 1
+		lrShared  = 0x00008000
+		iconResID = 1
+	)
+	h, _, _ := pLoadImage.Call(
+		hInst,
+		iconResID,
+		imageIcon,
+		uintptr(size), uintptr(size),
+		lrShared,
+	)
+	return h
 }
 
 func orDash(s string) string {
@@ -508,10 +522,9 @@ func wndProc(hwnd uintptr, m uint32, wParam, lParam uintptr) uintptr {
 	switch m {
 	case wmCtlColorStatic, wmCtlColorEdit, wmCtlColorBtn:
 		// 白字黑底
-		ctlColorHits++
 		pSetTextColor.Call(wParam, 0x00FFFFFF)
 		pSetBkColor.Call(wParam, 0x00000000)
-		return ctlColorBrush
+		return bgBrush
 
 	case wmDrawItem:
 		drawButton(hwnd, (*drawItemStruct)(unsafe.Pointer(lParam)))

@@ -46,13 +46,14 @@ jobs:
         run: npm run build
 
       # 前端产物要内嵌进二进制，所以必须先构建前端再构建 Go。
+      # -H=windowsgui 切成 GUI 子系统：双击运行不会再弹出一个 CMD 窗口。
       - name: 构建 exe
         shell: bash
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           echo "构建版本: $VERSION"
           mkdir -p dist
-          go build -ldflags="-s -w -X main.version=$VERSION" -o dist/scpanel.exe ./cmd/scpanel
+          go build -ldflags="-s -w -H=windowsgui -X main.version=$VERSION" -o dist/scpanel.exe ./cmd/scpanel
           ls -la dist/scpanel.exe
 
       - name: 上传构建产物
