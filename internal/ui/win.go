@@ -25,6 +25,7 @@ type App interface {
 	Info() map[string]string
 	Logs() []string
 	ReloadPassphrase(string)
+	SetGameDir(string)
 	SetListen(string)
 	RequestUpdateCheck()
 }
@@ -65,6 +66,13 @@ var (
 	pGetModuleHandle = kernel32.NewProc("GetModuleHandleW")
 	// SetWindowTheme 在 uxtheme.dll，不在 user32.dll
 	pSetWindowTheme = windows.NewLazySystemDLL("uxtheme.dll").NewProc("SetWindowTheme")
+
+	shell32              = windows.NewLazySystemDLL("shell32.dll")
+	pSHBrowseForFolder   = shell32.NewProc("SHBrowseForFolderW")
+	pSHGetPathFromIDList = shell32.NewProc("SHGetPathFromIDListW")
+
+	ole32          = windows.NewLazySystemDLL("ole32.dll")
+	pCoTaskMemFree = ole32.NewProc("CoTaskMemFree")
 )
 
 const (
@@ -127,7 +135,29 @@ const (
 	idToken    = 1007
 	idLabel    = 1008
 	idDownload = 1009
-	idTimer    = 1
+
+	idGameDir    = 1010
+	idGameApply  = 1011
+	idGameBrowse = 1012
+
+	idTimer = 1
+)
+
+// browseInfo 对应 SHBrowseForFolder 的 BROWSEINFOW。
+type browseInfo struct {
+	hwndOwner      uintptr
+	pidlRoot       uintptr
+	pszDisplayName *uint16
+	lpszTitle      *uint16
+	ulFlags        uint32
+	lpfn           uintptr
+	lParam         uintptr
+	iImage         int32
+}
+
+const (
+	bifReturnOnlyFSDirs = 0x00000001
+	bifNewDialogStyle   = 0x00000040
 )
 
 type wndClassEx struct {
@@ -174,17 +204,20 @@ type msg struct {
 }
 
 var (
-	mainApp      App
-	mainHwnd     uintptr
-	ctrlInfo     uintptr
-	ctrlPass     uintptr
-	ctrlLog      uintptr
-	ctrlToken    uintptr
-	ctrlApply    uintptr
-	ctrlOpen     uintptr
-	ctrlUpdate   uintptr
-	ctrlDownload uintptr
-	ctrlLabel    uintptr
+	mainApp        App
+	mainHwnd       uintptr
+	ctrlInfo       uintptr
+	ctrlPass       uintptr
+	ctrlLog        uintptr
+	ctrlToken      uintptr
+	ctrlApply      uintptr
+	ctrlOpen       uintptr
+	ctrlUpdate     uintptr
+	ctrlDownload   uintptr
+	ctrlLabel      uintptr
+	ctrlGameDir    uintptr
+	ctrlGameApply  uintptr
+	ctrlGameBrowse uintptr
 
 	bgBrush   uintptr
 	hFont     uintptr
@@ -205,16 +238,6 @@ var (
 
 // NotifyUpdate 记录一个待提示的更新，由 UI 线程弹出。
 // 不能直接弹窗：调用方在后台协程里，Win32 要求 UI 操作在窗口线程。
-// FatalError 在启动失败时弹出提示并退出。
-//
-// 启动期的模态框是安全的：此时窗口还没创建，没有界面线程会被它锁住。
-// 运行期不能用模态框（会表现成「未响应」），所以这是唯一保留它的地方。
-func FatalError(title, text string) {
-	const mbOK = 0x00000000
-	const mbIconError = 0x00000010
-	messageBox(text, title, mbOK|mbIconError)
-}
-
 func NotifyUpdate(a App, rel *update.Release) {
 	updMu.Lock()
 	updPending = rel
@@ -264,7 +287,7 @@ func Run(a App) {
 		uintptr(unsafe.Pointer(className)),
 		uintptr(unsafe.Pointer(u16("SCPANEL"))),
 		wsOverlapped,
-		cwUseDefault, cwUseDefault, 780, 720,
+		cwUseDefault, cwUseDefault, 780, 770,
 		0, 0, hInst, 0,
 	)
 	if hwnd == 0 {
@@ -277,6 +300,11 @@ func Run(a App) {
 
 	buildControls(hInst)
 
+	// 调用两次：Windows 会让进程的**首次** ShowWindow 忽略传入值，
+	// 改用启动信息（STARTUPINFO.wShowWindow）。从某些工具里启动时那里是
+	// SW_HIDE，窗口就创建了但不可见——用户只会觉得「exe 没反应」。
+	// 第二次调用才真正按传入值生效，窗口不依赖启动方式。
+	pShowWindow.Call(hwnd, swShow)
 	pShowWindow.Call(hwnd, swShow)
 	pUpdateWindow.Call(hwnd)
 
@@ -326,36 +354,56 @@ func buildControls(hInst uintptr) {
 	pSendMessage.Call(ctrlToken, wmSetFont, hFontMono, 1)
 	noTheme(ctrlToken)
 
+	// 游戏目录：自动探测不到时手填
+	gameLabel := mk("STATIC", "游戏目录（含 LIVE 的那一层，留空则自动探测）",
+		wsChild|wsVisible|ssLeft, 16, 316, 580, 28, 0)
+	pSendMessage.Call(gameLabel, wmSetFont, hFont, 1)
+	noTheme(gameLabel)
+
+	ctrlGameDir = mk("EDIT", "", wsChild|wsVisible|wsTabStop|wsBorder, 16, 350, 470, 30, idGameDir)
+	pSendMessage.Call(ctrlGameDir, wmSetFont, hFontMono, 1)
+	noTheme(ctrlGameDir)
+
+	ctrlGameBrowse = mk("BUTTON", "浏览", wsChild|wsVisible|wsTabStop|bsOwnerDraw, 494, 350, 106, 30, idGameBrowse)
+	ctrlGameApply = mk("BUTTON", "应用目录", wsChild|wsVisible|wsTabStop|bsOwnerDraw, 608, 350, 140, 30, idGameApply)
+
 	// 口令输入
 	ctrlLabel = mk("STATIC", "遥测口令（游戏内 Options → Comms）",
-		wsChild|wsVisible|ssLeft, 16, 316, 580, 28, 0)
+		wsChild|wsVisible|ssLeft, 16, 394, 580, 28, 0)
 	pSendMessage.Call(ctrlLabel, wmSetFont, hFont, 1)
 	noTheme(ctrlLabel)
 
-	ctrlPass = mk("EDIT", "", wsChild|wsVisible|wsTabStop|wsBorder|esPassword, 16, 350, 580, 30, idPass)
+	ctrlPass = mk("EDIT", "", wsChild|wsVisible|wsTabStop|wsBorder|esPassword, 16, 428, 580, 30, idPass)
 	pSendMessage.Call(ctrlPass, wmSetFont, hFontMono, 1)
 	noTheme(ctrlPass)
 
-	ctrlApply = mk("BUTTON", "应用口令", wsChild|wsVisible|wsTabStop|bsOwnerDraw, 608, 350, 140, 30, idApply)
+	ctrlApply = mk("BUTTON", "应用口令", wsChild|wsVisible|wsTabStop|bsOwnerDraw, 608, 428, 140, 30, idApply)
 
 	// 日志
-	logLabel := mk("STATIC", "运行日志", wsChild|wsVisible|ssLeft, 16, 394, 200, 28, 0)
+	logLabel := mk("STATIC", "运行日志", wsChild|wsVisible|ssLeft, 16, 472, 200, 28, 0)
 	pSendMessage.Call(logLabel, wmSetFont, hFont, 1)
 	noTheme(logLabel)
 
 	ctrlLog = mk("EDIT", "",
 		wsChild|wsVisible|esMultiline|esReadOnly|esAutoVScroll,
-		16, 428, 732, 186, idLog)
+		16, 506, 732, 180, idLog)
 	pSendMessage.Call(ctrlLog, wmSetFont, hFontMono, 1)
 	noTheme(ctrlLog)
 
 	// 底部按钮
-	ctrlOpen = mk("BUTTON", "打开面板", wsChild|wsVisible|wsTabStop|bsOwnerDraw, 16, 628, 150, 36, idOpen)
-	ctrlUpdate = mk("BUTTON", "检查更新", wsChild|wsVisible|wsTabStop|bsOwnerDraw, 178, 628, 150, 36, idUpdate)
+	ctrlOpen = mk("BUTTON", "打开面板", wsChild|wsVisible|wsTabStop|bsOwnerDraw, 16, 700, 150, 36, idOpen)
+	ctrlUpdate = mk("BUTTON", "检查更新", wsChild|wsVisible|wsTabStop|bsOwnerDraw, 178, 700, 150, 36, idUpdate)
 
 	// 有新版本时才显示；平时隐藏，不占位
-	ctrlDownload = mk("BUTTON", "打开下载页", wsChild|wsTabStop|bsOwnerDraw, 340, 628, 170, 36, idDownload)
+	ctrlDownload = mk("BUTTON", "打开下载页", wsChild|wsTabStop|bsOwnerDraw, 340, 700, 170, 36, idDownload)
 	showWindow(ctrlDownload, false)
+
+	// 把当前生效的游戏目录填进输入框，方便用户在此基础上改
+	if mainApp != nil {
+		if d := mainApp.Info()["gameDir"]; d != "" {
+			setText(ctrlGameDir, d)
+		}
+	}
 
 	refresh()
 }
@@ -433,6 +481,25 @@ func setText(h uintptr, s string) bool {
 	lastText[h] = s
 	pSendMessage.Call(h, 0x000C, 0, uintptr(unsafe.Pointer(u16(s)))) // WM_SETTEXT
 	return true
+}
+
+// browseFolder 弹出文件夹选择框，返回选中路径；取消返回空串。
+func browseFolder(title string) string {
+	var bi browseInfo
+	bi.lpszTitle = u16(title)
+	bi.ulFlags = bifReturnOnlyFSDirs | bifNewDialogStyle
+
+	pid, _, _ := pSHBrowseForFolder.Call(uintptr(unsafe.Pointer(&bi)))
+	if pid == 0 {
+		return ""
+	}
+	defer pCoTaskMemFree.Call(pid)
+
+	buf := make([]uint16, 512)
+	if r, _, _ := pSHGetPathFromIDList.Call(pid, uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf))); r == 0 {
+		return ""
+	}
+	return windows.UTF16ToString(buf)
 }
 
 func getText(h uintptr) string {
@@ -549,6 +616,17 @@ func wndProc(hwnd uintptr, m uint32, wParam, lParam uintptr) uintptr {
 				if p != "" {
 					mainApp.ReloadPassphrase(p)
 					setText(ctrlPass, "")
+				}
+			}
+		case idGameApply:
+			if mainApp != nil {
+				mainApp.SetGameDir(strings.TrimSpace(getText(ctrlGameDir)))
+			}
+		case idGameBrowse:
+			if dir := browseFolder("选择游戏安装目录（含 LIVE 的那一层）"); dir != "" {
+				setText(ctrlGameDir, dir)
+				if mainApp != nil {
+					mainApp.SetGameDir(dir)
 				}
 			}
 		case idOpen:

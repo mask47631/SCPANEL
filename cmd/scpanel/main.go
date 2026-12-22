@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -97,26 +98,17 @@ func main() {
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
-	// 先同步绑定端口，再启动界面。
-	// 放在协程里用 ListenAndServe 的话，绑定失败只写一行日志、窗口照常打开，
-	// 用户看到「一切正常」但网页连不上——这是最难排查的故障形态。
-	ln, err := net.Listen("tcp", cfg.Listen)
-	if err != nil {
-		app.logf("无法监听 %s：%v", cfg.Listen, err)
-		hint := ""
-		if isAddrInUse(err) {
-			app.logf("端口被占用。可能是上一个 SCPANEL 没退出，或同时开了两个。")
-			hint = "\n\n端口被占用。可能是上一个 SCPANEL 没退出，或同时开了两个。\n" +
-				"请在任务管理器结束残留的 scpanel.exe，或修改 scpanel.json 里的 listen 端口后重试。"
-		}
+	// 端口被占用时自动顺延，不弹模态框。
+	// 模态框会阻塞调用线程，弹窗被其他窗口挡住时看起来就是「未响应」——
+	// 这类问题之前已经修过一次（检查更新按钮），不该重新引入。
+	ln, actual := listenWithFallback(cfg.Listen, app.logf)
+	if ln == nil {
+		app.logf("连续尝试多个端口都失败，程序退出")
 		fmt.Fprintln(os.Stderr, "启动失败：无法监听 "+cfg.Listen)
-		// GUI 子系统没有控制台，静默退出用户只会看到窗口闪一下。
-		// 启动期弹框是安全的：窗口还没创建，不会有界面线程被锁住。
-		ui.FatalError("SCPANEL 启动失败",
-			fmt.Sprintf("无法监听 %s：%v%s", cfg.Listen, err, hint))
 		os.Exit(1)
 	}
-	app.logf("监听 %s", cfg.Listen)
+	cfg.Listen = actual
+	app.logf("监听 %s", actual)
 
 	wg.Add(1)
 	go func() {
@@ -330,6 +322,36 @@ func (a *app) ReloadPassphrase(p string) {
 	a.logf("已更新遥测口令")
 }
 
+// SetGameDir 设置游戏安装目录。
+// 目录有效（能找到 build_manifest.id）才落盘，并立即刷新版本缓存与口令。
+func (a *app) SetGameDir(dir string) {
+	dir = strings.TrimSpace(dir)
+	if dir == "" {
+		a.logf("游戏目录不能为空")
+		return
+	}
+	v := config.GameVersion(dir)
+	if v == "" {
+		a.logf("未在 %s 下找到游戏（需要包含 LIVE/build_manifest.id）", dir)
+		return
+	}
+
+	a.cfg.GameDir = dir
+	_ = a.cfg.Save()
+	a.logf("游戏目录已设为 %s（版本 %s）", dir, v)
+
+	// 目录变了，口令要重新从新目录的 profile 里读
+	if pass := config.ReadPassphrase(dir); pass != "" {
+		a.tel.SetPassphrase(pass)
+		a.logf("已从新目录读取遥测口令")
+	} else {
+		a.logf("新目录下未找到遥测口令，请在游戏内开启 Game Telemetry 后重试")
+	}
+
+	a.refreshCache()
+	a.refreshHello()
+}
+
 // SetListen 修改监听地址（需重启服务才生效，这里只落盘并提示）。
 func (a *app) SetListen(addr string) {
 	a.cfg.Listen = addr
@@ -355,11 +377,45 @@ func (a *app) Info() map[string]string {
 		"host":        host,
 		"lan":         lan,
 		"token":       a.cfg.Token,
+		"gameDir":     a.cfg.GameDir,
 		"gameVersion": gameVersion,
 		"state":       st.String(),
 		"detail":      detail,
 		"clients":     fmt.Sprintf("%d", a.srv.Hub().Count()),
 	}
+}
+
+// listenWithFallback 绑定监听端口；被占用时顺延到下一个端口重试。
+// 返回实际监听的地址与监听器；全部失败返回 nil。
+func listenWithFallback(addr string, logf func(string, ...any)) (net.Listener, string) {
+	host, port := server.SplitHostPort(addr)
+	p, err := strconv.Atoi(port)
+	if err != nil {
+		ln, e := net.Listen("tcp", addr)
+		if e != nil {
+			logf("无法监听 %s：%v", addr, e)
+			return nil, ""
+		}
+		return ln, addr
+	}
+
+	// 最多顺延 20 个端口
+	for i := 0; i <= 20; i++ {
+		try := net.JoinHostPort(host, strconv.Itoa(p+i))
+		ln, e := net.Listen("tcp", try)
+		if e == nil {
+			if i > 0 {
+				logf("端口 %d 被占用（可能有另一个 SCPANEL 在运行），已改用 %d", p, p+i)
+			}
+			return ln, try
+		}
+		if !isAddrInUse(e) {
+			logf("无法监听 %s：%v", try, e)
+			return nil, ""
+		}
+	}
+	logf("端口 %d–%d 都被占用", p, p+20)
+	return nil, ""
 }
 
 // isAddrInUse 判断错误是否为「端口已被占用」。
