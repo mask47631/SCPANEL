@@ -287,7 +287,7 @@ func Run(a App) {
 		uintptr(unsafe.Pointer(className)),
 		uintptr(unsafe.Pointer(u16("SCPANEL"))),
 		wsOverlapped,
-		cwUseDefault, cwUseDefault, 780, 770,
+		cwUseDefault, cwUseDefault, 780, 740,
 		0, 0, hInst, 0,
 	)
 	if hwnd == 0 {
@@ -340,62 +340,62 @@ func buildControls(hInst uintptr) {
 	}
 
 	// 只读多行文本：对外地址、状态
-	ctrlInfo = mk("STATIC", "", wsChild|wsVisible|ssLeft, 16, 12, 732, 216, idInfo)
+	ctrlInfo = mk("STATIC", "", wsChild|wsVisible|ssLeft, 16, 12, 732, 168, idInfo)
 	pSendMessage.Call(ctrlInfo, wmSetFont, hFontMono, 1)
 	noTheme(ctrlInfo)
 
 	// 令牌：只读但可选中复制
 	ctrlTokenLabel := mk("STATIC", "访问令牌（选中后 Ctrl+C 复制）",
-		wsChild|wsVisible|ssLeft, 16, 238, 420, 28, idLabel)
+		wsChild|wsVisible|ssLeft, 16, 190, 420, 28, idLabel)
 	pSendMessage.Call(ctrlTokenLabel, wmSetFont, hFont, 1)
 	noTheme(ctrlTokenLabel)
 
-	ctrlToken = mk("EDIT", "", wsChild|wsVisible|wsTabStop|wsBorder|esReadOnly, 16, 272, 732, 30, idToken)
+	ctrlToken = mk("EDIT", "", wsChild|wsVisible|wsTabStop|wsBorder|esReadOnly, 16, 224, 732, 30, idToken)
 	pSendMessage.Call(ctrlToken, wmSetFont, hFontMono, 1)
 	noTheme(ctrlToken)
 
 	// 游戏目录：自动探测不到时手填
 	gameLabel := mk("STATIC", "游戏目录（含 LIVE 的那一层，留空则自动探测）",
-		wsChild|wsVisible|ssLeft, 16, 316, 580, 28, 0)
+		wsChild|wsVisible|ssLeft, 16, 268, 580, 28, 0)
 	pSendMessage.Call(gameLabel, wmSetFont, hFont, 1)
 	noTheme(gameLabel)
 
-	ctrlGameDir = mk("EDIT", "", wsChild|wsVisible|wsTabStop|wsBorder, 16, 350, 470, 30, idGameDir)
+	ctrlGameDir = mk("EDIT", "", wsChild|wsVisible|wsTabStop|wsBorder, 16, 302, 470, 30, idGameDir)
 	pSendMessage.Call(ctrlGameDir, wmSetFont, hFontMono, 1)
 	noTheme(ctrlGameDir)
 
-	ctrlGameBrowse = mk("BUTTON", "浏览", wsChild|wsVisible|wsTabStop|bsOwnerDraw, 494, 350, 106, 30, idGameBrowse)
-	ctrlGameApply = mk("BUTTON", "应用目录", wsChild|wsVisible|wsTabStop|bsOwnerDraw, 608, 350, 140, 30, idGameApply)
+	ctrlGameBrowse = mk("BUTTON", "浏览", wsChild|wsVisible|wsTabStop|bsOwnerDraw, 494, 302, 106, 30, idGameBrowse)
+	ctrlGameApply = mk("BUTTON", "应用目录", wsChild|wsVisible|wsTabStop|bsOwnerDraw, 608, 302, 140, 30, idGameApply)
 
 	// 口令输入
 	ctrlLabel = mk("STATIC", "遥测口令（游戏内 Options → Comms）",
-		wsChild|wsVisible|ssLeft, 16, 394, 580, 28, 0)
+		wsChild|wsVisible|ssLeft, 16, 346, 580, 28, 0)
 	pSendMessage.Call(ctrlLabel, wmSetFont, hFont, 1)
 	noTheme(ctrlLabel)
 
-	ctrlPass = mk("EDIT", "", wsChild|wsVisible|wsTabStop|wsBorder|esPassword, 16, 428, 580, 30, idPass)
+	ctrlPass = mk("EDIT", "", wsChild|wsVisible|wsTabStop|wsBorder|esPassword, 16, 380, 580, 30, idPass)
 	pSendMessage.Call(ctrlPass, wmSetFont, hFontMono, 1)
 	noTheme(ctrlPass)
 
-	ctrlApply = mk("BUTTON", "应用口令", wsChild|wsVisible|wsTabStop|bsOwnerDraw, 608, 428, 140, 30, idApply)
+	ctrlApply = mk("BUTTON", "应用口令", wsChild|wsVisible|wsTabStop|bsOwnerDraw, 608, 380, 140, 30, idApply)
 
 	// 日志
-	logLabel := mk("STATIC", "运行日志", wsChild|wsVisible|ssLeft, 16, 472, 200, 28, 0)
+	logLabel := mk("STATIC", "运行日志", wsChild|wsVisible|ssLeft, 16, 424, 200, 28, 0)
 	pSendMessage.Call(logLabel, wmSetFont, hFont, 1)
 	noTheme(logLabel)
 
 	ctrlLog = mk("EDIT", "",
 		wsChild|wsVisible|esMultiline|esReadOnly|esAutoVScroll,
-		16, 506, 732, 180, idLog)
+		16, 458, 732, 180, idLog)
 	pSendMessage.Call(ctrlLog, wmSetFont, hFontMono, 1)
 	noTheme(ctrlLog)
 
 	// 底部按钮
-	ctrlOpen = mk("BUTTON", "打开面板", wsChild|wsVisible|wsTabStop|bsOwnerDraw, 16, 700, 150, 36, idOpen)
-	ctrlUpdate = mk("BUTTON", "检查更新", wsChild|wsVisible|wsTabStop|bsOwnerDraw, 178, 700, 150, 36, idUpdate)
+	ctrlOpen = mk("BUTTON", "打开面板", wsChild|wsVisible|wsTabStop|bsOwnerDraw, 16, 652, 150, 36, idOpen)
+	ctrlUpdate = mk("BUTTON", "检查更新", wsChild|wsVisible|wsTabStop|bsOwnerDraw, 178, 652, 150, 36, idUpdate)
 
 	// 有新版本时才显示；平时隐藏，不占位
-	ctrlDownload = mk("BUTTON", "打开下载页", wsChild|wsTabStop|bsOwnerDraw, 340, 700, 170, 36, idDownload)
+	ctrlDownload = mk("BUTTON", "打开下载页", wsChild|wsTabStop|bsOwnerDraw, 340, 652, 170, 36, idDownload)
 	showWindow(ctrlDownload, false)
 
 	// 把当前生效的游戏目录填进输入框，方便用户在此基础上改
