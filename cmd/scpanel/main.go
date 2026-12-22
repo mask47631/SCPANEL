@@ -1,0 +1,334 @@
+// SCPANEL —— 星际公民遥测桥接（非官方）
+//
+// 连接游戏官方 Telemetry 接口，把实时状态分发给网页，
+// 并允许网页触发玩家主动发起的游戏动作。
+//
+// 本工具只使用官方接口，不修改游戏文件、不读取游戏内存、不自动化玩法。
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"os"
+	"os/signal"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+
+	"scpanel/internal/config"
+	"scpanel/internal/server"
+	"scpanel/internal/telemetry"
+	"scpanel/internal/ui"
+	"scpanel/internal/update"
+	pb "scpanel/internal/pb/sc/game/telemetry/v1"
+)
+
+// version 由构建时的 -ldflags 注入。
+var version = "0.1.0"
+
+// repo 是用于检查更新的 GitHub 仓库。
+const repo = "mask47631/SCPANEL"
+
+// telemetryAddr 是游戏客户端的遥测服务地址（官方固定端口）。
+const telemetryAddr = "127.0.0.1:2942"
+
+func main() {
+	cfg, err := config.Load()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "读取配置失败:", err)
+		os.Exit(1)
+	}
+
+	app := &app{
+		cfg:  cfg,
+		logs: make([]string, 0, 256),
+	}
+
+	// ---- 遥测客户端 ----
+	app.tel = telemetry.New(telemetryAddr)
+
+	// 口令优先用配置里的，否则从游戏 profile 自动读取
+	pass := cfg.Passphrase
+	if pass == "" {
+		pass = config.ReadPassphrase(cfg.GameDir)
+		if pass != "" {
+			app.logf("已从游戏配置读取遥测口令")
+		} else {
+			app.logf("未找到遥测口令。请在游戏内开启 Game Telemetry 后重启本程序，或在下方填入口令。")
+		}
+	}
+	app.tel.SetPassphrase(pass)
+
+	// ---- 服务 ----
+	app.srv = server.New(cfg, app.tel, version)
+	app.srv.OnLog = app.logf
+
+	app.tel.OnFrame = app.onFrame
+	app.tel.OnState = app.onState
+	app.tel.OnActions = app.onActions
+
+	// 初始握手消息
+	app.refreshHello()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	var wg sync.WaitGroup
+
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		app.tel.Run(ctx)
+	}()
+
+	// ---- HTTP ----
+	mux := app.srv.Handler()
+	httpSrv := &http.Server{
+		Addr:              cfg.Listen,
+		Handler:           mux,
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		app.logf("监听 %s", cfg.Listen)
+		if err := httpSrv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			app.logf("HTTP 服务出错: %v", err)
+		}
+	}()
+
+	// ---- 更新检查 ----
+	app.refreshCache()
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		t := time.NewTicker(30 * time.Second)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				app.refreshCache()
+			}
+		}
+	}()
+
+	if cfg.CheckUpdate {
+		go app.checkUpdate(ctx, false)
+	}
+
+	// ---- 界面（阻塞到窗口关闭）----
+	go func() {
+		sig := make(chan os.Signal, 1)
+		signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
+		<-sig
+		app.shutdown(httpSrv, cancel)
+	}()
+
+	app.logf("SCPANEL v%s 已启动", version)
+	app.logf("访问令牌: %s", cfg.Token)
+	_, port := server.SplitHostPort(cfg.Listen)
+	for _, ip := range server.LocalIPs() {
+		app.logf("局域网访问: http://%s:%s", ip, port)
+	}
+
+	ui.Run(app) // 阻塞
+
+	app.shutdown(httpSrv, cancel)
+	wg.Wait()
+}
+
+type app struct {
+	cfg *config.Config
+	tel *telemetry.Client
+	srv *server.Server
+
+	mu   sync.Mutex
+	logs []string
+
+	// 界面每 500ms 读一次状态快照。
+	// 读游戏版本要读文件、列局域网地址要枚举网卡，这两件事绝不能放在界面线程上——
+	// 游戏高负载时一次文件读取就能把窗口卡成「未响应」。
+	// 所以由后台协程定期刷新，界面只读缓存。
+	cacheMu     sync.RWMutex
+	gameVersion string
+	lanIPs      []string
+}
+
+// refreshCache 刷新昂贵的状态。首次立即执行，之后每 30 秒一次。
+func (a *app) refreshCache() {
+	gv := config.GameVersion(a.cfg.GameDir)
+	ips := server.LocalIPs()
+
+	a.cacheMu.Lock()
+	a.gameVersion = gv
+	a.lanIPs = ips
+	a.cacheMu.Unlock()
+}
+
+func (a *app) cached() (string, []string) {
+	a.cacheMu.RLock()
+	defer a.cacheMu.RUnlock()
+	return a.gameVersion, a.lanIPs
+}
+
+// logf 记录一行日志，界面会显示。
+func (a *app) logf(format string, args ...any) {
+	msg := fmt.Sprintf(format, args...)
+	line := time.Now().Format("15:04:05") + "  " + msg
+
+	a.mu.Lock()
+	a.logs = append(a.logs, line)
+	if len(a.logs) > 500 {
+		a.logs = a.logs[len(a.logs)-500:]
+	}
+	a.mu.Unlock()
+
+	fmt.Println(line)
+	if a.srv != nil && a.srv.Hub() != nil {
+		a.srv.Hub().BroadcastMessage(map[string]any{"type": "log", "message": msg})
+	}
+}
+
+// Logs 返回日志快照。
+func (a *app) Logs() []string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	out := make([]string, len(a.logs))
+	copy(out, a.logs)
+	return out
+}
+
+func (a *app) shutdown(httpSrv *http.Server, cancel context.CancelFunc) {
+	cancel()
+	a.tel.Close()
+	sctx, scancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer scancel()
+	_ = httpSrv.Shutdown(sctx)
+}
+
+// refreshHello 把动作清单与黑名单推给所有网页。
+func (a *app) refreshHello() {
+	acts := a.tel.Actions()
+	list := make([]any, 0, len(acts))
+	for _, x := range acts {
+		list = append(list, map[string]any{
+			"action_name": x.Name,
+			"category":    x.Category,
+			"holdable":    x.Holdable,
+		})
+	}
+	a.srv.Hub().SetHello(a.srv.HelloMessage(list, config.GameVersion(a.cfg.GameDir)))
+}
+
+// onFrame 把一帧序列化成 JSON 后广播给所有网页。
+func (a *app) onFrame(frame *pb.TelemetryStreamResponse) {
+	b, err := server.FrameMarshaler.Marshal(frame)
+	if err != nil {
+		return
+	}
+	// 包成 {"type":"frame","data":{...}}
+	out := make([]byte, 0, len(b)+24)
+	out = append(out, `{"type":"frame","data":`...)
+	out = append(out, b...)
+	out = append(out, '}')
+	a.srv.Hub().Broadcast(out)
+}
+
+func (a *app) onState(st telemetry.State, detail string) {
+	a.logf("遥测状态: %s %s", st.String(), detail)
+	a.srv.Hub().BroadcastMessage(map[string]any{
+		"type":    "state",
+		"state":   st.String(),
+		"message": detail,
+	})
+}
+
+func (a *app) onActions(as []telemetry.Action) {
+	a.logf("已获取动作清单：%d 个", len(as))
+	a.refreshHello()
+}
+
+// checkUpdate 通过 GitHub Releases 检查更新。
+// 只提示，不擅自下载安装——下载与替换由用户决定。
+func (a *app) checkUpdate(ctx context.Context, manual bool) {
+	rel, err := update.Latest(ctx, repo)
+	if err != nil {
+		if manual {
+			a.logf("检查更新失败: %v", err)
+		}
+		return
+	}
+	if rel == nil {
+		if manual {
+			a.logf("仓库还没有任何发布")
+		}
+		return
+	}
+	if update.Compare(version, rel.TagName) > 0 {
+		a.logf("发现新版本 %s（当前 %s）", rel.TagName, version)
+		ui.NotifyUpdate(a, rel)
+		return
+	}
+	if manual {
+		a.logf("已是最新版本（%s）", version)
+	}
+}
+
+// RequestUpdateCheck 异步检查更新（界面按钮触发）。
+// 不阻塞界面线程：检查要走网络，可能很慢。
+func (a *app) RequestUpdateCheck() {
+	a.logf("正在检查更新…")
+	go a.checkUpdate(context.Background(), true)
+}
+
+// ReloadPassphrase 从游戏配置重新读取口令并应用。
+func (a *app) ReloadPassphrase(p string) {
+	if strings.TrimSpace(p) == "" {
+		return
+	}
+	a.cfg.Passphrase = p
+	_ = a.cfg.Save()
+	a.tel.SetPassphrase(p)
+	a.logf("已更新遥测口令")
+}
+
+// SetListen 修改监听地址（需重启服务才生效，这里只落盘并提示）。
+func (a *app) SetListen(addr string) {
+	a.cfg.Listen = addr
+	_ = a.cfg.Save()
+	a.logf("监听地址已保存为 %s，重启程序后生效", addr)
+}
+
+// Info 返回界面要展示的状态快照。
+// 这里只读缓存与内存状态，不做任何文件或网络 I/O。
+func (a *app) Info() map[string]string {
+	st, detail := a.tel.State()
+	host, port := server.SplitHostPort(a.cfg.Listen)
+	gameVersion, ips := a.cached()
+
+	lan := ""
+	if len(ips) > 0 {
+		lan = ips[0]
+	}
+	return map[string]string{
+		"version":     version,
+		"listen":      a.cfg.Listen,
+		"port":        port,
+		"host":        host,
+		"lan":         lan,
+		"token":       a.cfg.Token,
+		"gameVersion": gameVersion,
+		"state":       st.String(),
+		"detail":      detail,
+		"clients":     fmt.Sprintf("%d", a.srv.Hub().Count()),
+	}
+}
+
+// MarshalFrame 供测试用：确认帧能被正确序列化。
+func MarshalFrame(v any) ([]byte, error) { return json.Marshal(v) }

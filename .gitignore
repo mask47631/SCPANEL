@@ -41,8 +41,9 @@ passphrase*
 *.dll
 *.so
 *.dylib
-scpanel
-scpanel.exe
+# 必须锚定到仓库根目录：写成裸 `scpanel` 会把源码目录 cmd/scpanel 一起忽略掉
+/scpanel
+/scpanel.exe
 /bin/
 /build/
 /dist/
