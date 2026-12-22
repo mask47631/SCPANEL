@@ -45,7 +45,7 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  font-size: 0.75rem;
+  font-size: calc(0.75rem * var(--ts));
   color: var(--dim);
   white-space: nowrap;
 }
@@ -103,7 +103,7 @@
 /* 版本号：放在角落，不抢视线 */
 .ver {
   font-family: var(--mono);
-  font-size: 0.69rem;
+  font-size: calc(0.69rem * var(--ts));
   color: var(--dim);
   white-space: nowrap;
   letter-spacing: 0.02em;
@@ -131,7 +131,7 @@
 }
 
 .ship-name {
-  font-size: 1.25rem;
+  font-size: calc(1.25rem * var(--ts));
   font-weight: 500;
   line-height: 1.3;
   white-space: nowrap;
@@ -141,14 +141,14 @@
 
 .ship-en {
   margin-left: 0.62rem;
-  font-size: 0.82rem;
+  font-size: calc(0.82rem * var(--ts));
   font-weight: 400;
   color: var(--dim);
 }
 
 .ship-meta {
   margin-top: 0.25rem;
-  font-size: 0.75rem;
+  font-size: calc(0.75rem * var(--ts));
   color: var(--dim);
   white-space: nowrap;
   overflow: hidden;
@@ -247,7 +247,7 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  font-size: 0.69rem;
+  font-size: calc(0.69rem * var(--ts));
   letter-spacing: 0.14em;
   color: var(--dim);
   margin-bottom: 0.5rem;
@@ -279,7 +279,7 @@
 }
 
 .btn-group-h {
-  font-size: 0.69rem;
+  font-size: calc(0.69rem * var(--ts));
   letter-spacing: 0.14em;
   color: var(--dim);
   white-space: nowrap;
@@ -339,7 +339,7 @@
 }
 
 .wpn-name {
-  font-size: 0.82rem;
+  font-size: calc(0.82rem * var(--ts));
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -348,14 +348,14 @@
 .wpn-size {
   margin-left: 0.5rem;
   font-family: var(--mono);
-  font-size: 0.69rem;
+  font-size: calc(0.69rem * var(--ts));
   color: var(--dim);
 }
 
 .wpn-raw {
   margin-top: 0.13rem;
   font-family: var(--mono);
-  font-size: 0.69rem;
+  font-size: calc(0.69rem * var(--ts));
   color: var(--dim);
   white-space: nowrap;
   overflow: hidden;
@@ -375,12 +375,12 @@
 }
 
 .cms-k {
-  font-size: 0.75rem;
+  font-size: calc(0.75rem * var(--ts));
   color: var(--dim);
 }
 
 .cms-v {
-  font-size: 0.94rem;
+  font-size: calc(0.94rem * var(--ts));
 }
 
 /* ---------- 键值表 ---------- */
@@ -398,14 +398,14 @@
 
 .kv-row dt {
   color: var(--dim);
-  font-size: 0.82rem;
+  font-size: calc(0.82rem * var(--ts));
   white-space: nowrap;
 }
 
 .kv-row dd {
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
-  font-size: 0.82rem;
+  font-size: calc(0.82rem * var(--ts));
   text-align: right;
   white-space: nowrap;
   overflow: hidden;
@@ -435,7 +435,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.38rem;
-  font-size: 0.82rem;
+  font-size: calc(0.82rem * var(--ts));
 }
 
 .crumb-wrap {
@@ -453,12 +453,12 @@
   border: 0.0625rem solid var(--cell-off);
   border-radius: 0.38rem;
   padding: 0.13rem 0.56rem;
-  font-size: 0.75rem;
+  font-size: calc(0.75rem * var(--ts));
   color: var(--dim);
 }
 
 .contract-text {
-  font-size: 0.82rem;
+  font-size: calc(0.82rem * var(--ts));
   line-height: 1.5;
 }
 
@@ -479,13 +479,13 @@
 }
 
 .connect-card h1 {
-  font-size: 1.19rem;
+  font-size: calc(1.19rem * var(--ts));
   font-weight: 500;
 }
 
 .connect-card .sub {
   margin-top: 0.38rem;
-  font-size: 0.82rem;
+  font-size: calc(0.82rem * var(--ts));
   color: var(--dim);
   line-height: 1.6;
 }
@@ -496,7 +496,7 @@
 
 .field label {
   display: block;
-  font-size: 0.75rem;
+  font-size: calc(0.75rem * var(--ts));
   color: var(--dim);
   margin-bottom: 0.38rem;
 }
@@ -509,7 +509,7 @@
   background: transparent;
   color: var(--fg);
   font-family: var(--mono);
-  font-size: 0.88rem;
+  font-size: calc(0.88rem * var(--ts));
   padding: 0.62rem 0.75rem;
   outline: none;
 }
@@ -521,7 +521,7 @@
 
 .field .hint {
   margin-top: 0.31rem;
-  font-size: 0.69rem;
+  font-size: calc(0.69rem * var(--ts));
   color: var(--dim);
   line-height: 1.5;
 }
@@ -538,7 +538,7 @@
   flex-direction: row;
   gap: 0.5rem;
   margin-top: 1.38rem;
-  font-size: 0.88rem;
+  font-size: calc(0.88rem * var(--ts));
 }
 
 .btn-wide svg {
@@ -548,7 +548,7 @@
 
 .msg {
   margin-top: 0.88rem;
-  font-size: 0.75rem;
+  font-size: calc(0.75rem * var(--ts));
   line-height: 1.6;
   color: var(--dim);
 }
@@ -567,7 +567,7 @@
   border-radius: 0.62rem;
   background: var(--bg);
   padding: 0.56rem 1rem;
-  font-size: 0.82rem;
+  font-size: calc(0.82rem * var(--ts));
   z-index: 30;
   white-space: nowrap;
   max-width: 92%;
@@ -613,7 +613,7 @@
 }
 
 .modal-head h2 {
-  font-size: 1rem;
+  font-size: calc(1rem * var(--ts));
   font-weight: 500;
 }
 
@@ -643,7 +643,7 @@
   background: transparent;
   color: var(--fg);
   font-family: var(--font);
-  font-size: 0.82rem;
+  font-size: calc(0.82rem * var(--ts));
   padding: 0.5rem 1rem;
   cursor: pointer;
   white-space: nowrap;
@@ -680,7 +680,7 @@
   background: transparent;
   color: var(--dim);
   font-family: var(--font);
-  font-size: 0.82rem;
+  font-size: calc(0.82rem * var(--ts));
   padding: 0.44rem 0.94rem;
   cursor: pointer;
 }
@@ -700,7 +700,7 @@
   background: transparent;
   color: var(--fg);
   font-family: var(--mono);
-  font-size: 0.78rem;
+  font-size: calc(0.78rem * var(--ts));
   line-height: 1.55;
   padding: 0.75rem;
   outline: none;
@@ -715,7 +715,7 @@
 
 .sec-note {
   flex: none;
-  font-size: 0.75rem;
+  font-size: calc(0.75rem * var(--ts));
   color: var(--dim);
   line-height: 1.65;
   margin-bottom: 0.75rem;
@@ -736,7 +736,7 @@
 .about-grid {
   display: grid;
   gap: 0.5rem;
-  font-size: 0.82rem;
+  font-size: calc(0.82rem * var(--ts));
 }
 
 .about-row {
@@ -759,7 +759,7 @@
   margin-top: 1.25rem;
   padding-top: 1rem;
   border-top: 0.0625rem solid var(--cell-off);
-  font-size: 0.75rem;
+  font-size: calc(0.75rem * var(--ts));
   color: var(--dim);
   line-height: 1.7;
 }
@@ -780,14 +780,14 @@
 }
 
 .danger-name {
-  font-size: 1.25rem;
+  font-size: calc(1.25rem * var(--ts));
   font-weight: 500;
   line-height: 1.3;
 }
 
 .danger-desc {
   margin-top: 0.62rem;
-  font-size: 0.88rem;
+  font-size: calc(0.88rem * var(--ts));
   line-height: 1.65;
   color: var(--fg-near);
 }
@@ -796,7 +796,7 @@
   margin-top: 1.06rem;
   border-left: 0.125rem solid var(--red);
   padding-left: 0.88rem;
-  font-size: 0.82rem;
+  font-size: calc(0.82rem * var(--ts));
   line-height: 1.7;
   color: var(--dim);
 }
@@ -827,7 +827,7 @@
   align-items: center;
   justify-content: center;
   font-family: var(--mono);
-  font-size: 0.75rem;
+  font-size: calc(0.75rem * var(--ts));
   flex: none;
 }
 
@@ -844,7 +844,7 @@
 
 .step-text {
   margin-left: 0.5rem;
-  font-size: 0.75rem;
+  font-size: calc(0.75rem * var(--ts));
   color: var(--dim);
 }
 
