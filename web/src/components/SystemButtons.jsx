@@ -86,6 +86,67 @@ export const BUTTONS = [
     },
   },
   {
+    id: 'vtol',
+    label: 'VTOL',
+    icon: 'thrust',
+    action: 'v_vtol_toggle',
+    scope: 'ship',
+    // 默认键位 K。遥测 flight.state.vtol 是三态部署枚举。
+    on: (v) => opt(v, 'state', 'flight', 'state', 'vtol') === 'VEHICLE_COMPONENT_DEPLOYMENT_STATE_DEPLOYED',
+  },
+  {
+    id: 'transform',
+    label: '变形',
+    icon: 'refresh',
+    action: 'v_transform_cycle',
+    scope: 'ship',
+    // 飞船形态切换（如展开/收回），遥测有 transformation 字段。
+    on: (v) =>
+      opt(v, 'state', 'flight', 'state', 'transformation') === 'VEHICLE_COMPONENT_DEPLOYMENT_STATE_DEPLOYED',
+  },
+  {
+    id: 'coupled',
+    label: '耦合',
+    icon: 'link',
+    action: 'v_ifcs_vector_decoupling_toggle',
+    scope: 'ship',
+    // 默认键位 C。Availability 结构：enabled=装了能切，active=当前生效。
+    on: (v) => opt(v, 'state', 'flight', 'settings', 'ifcs_coupled', 'active') === true,
+  },
+  {
+    id: 'gsafe',
+    label: 'G 限制',
+    icon: 'shield',
+    action: 'v_ifcs_toggle_gforce_safety',
+    scope: 'ship',
+    on: (v) => opt(v, 'state', 'flight', 'settings', 'ifcs_g_safe', 'active') === true,
+  },
+  {
+    id: 'stability',
+    label: '稳定',
+    icon: 'sensor',
+    action: 'v_ifcs_stability_toggle',
+    scope: 'ship',
+    on: (v) => opt(v, 'state', 'flight', 'settings', 'ifcs_stability', 'active') === true,
+  },
+  {
+    id: 'prox',
+    label: '近距辅助',
+    icon: 'eye',
+    action: 'v_ifcs_proximity_assist_toggle',
+    scope: 'ship',
+    on: (v) => opt(v, 'state', 'flight', 'settings', 'ifcs_proximity_assist', 'active') === true,
+  },
+  {
+    id: 'gimbal',
+    label: '万向架',
+    icon: 'weapon',
+    action: 'v_weapon_gimbals_state_toggle',
+    scope: 'ship',
+    // 遥测有 gimbals_locked 布尔；按钮激活表示「已锁定」。
+    on: (v) => opt(v, 'weapons', 'gimbals_locked') === true,
+  },
+  {
     id: 'mode',
     label: '操作模式',
     icon: 'menu',
@@ -283,7 +344,8 @@ export const DANGER_BUTTONS = [
 export const GROUPS = [
   { id: 'power', label: '电力', ids: ['power', 'shield', 'thrust', 'weapon'] },
   { id: 'hull', label: '船体', ids: ['gear', 'lights', 'doors'] },
-  { id: 'flight', label: '飞行', ids: ['master', 'mode', 'ready', 'ping'] },
+  { id: 'flight', label: '飞行', ids: ['master', 'mode', 'vtol', 'transform', 'ready', 'ping'] },
+  { id: 'assist', label: '辅助', ids: ['coupled', 'gsafe', 'stability', 'prox', 'gimbal'] },
   { id: 'role', label: '角色', ids: ['mobiglas', 'starmap', 'visor'] },
 ]
 

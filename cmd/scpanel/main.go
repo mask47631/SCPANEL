@@ -9,7 +9,9 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -19,11 +21,11 @@ import (
 	"time"
 
 	"scpanel/internal/config"
+	pb "scpanel/internal/pb/sc/game/telemetry/v1"
 	"scpanel/internal/server"
 	"scpanel/internal/telemetry"
 	"scpanel/internal/ui"
 	"scpanel/internal/update"
-	pb "scpanel/internal/pb/sc/game/telemetry/v1"
 )
 
 // version 由构建时的 -ldflags 注入。
@@ -92,11 +94,31 @@ func main() {
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
+	// 先同步绑定端口，再启动界面。
+	// 放在协程里用 ListenAndServe 的话，绑定失败只写一行日志、窗口照常打开，
+	// 用户看到「一切正常」但网页连不上——这是最难排查的故障形态。
+	ln, err := net.Listen("tcp", cfg.Listen)
+	if err != nil {
+		app.logf("无法监听 %s：%v", cfg.Listen, err)
+		hint := ""
+		if isAddrInUse(err) {
+			app.logf("端口被占用。可能是上一个 SCPANEL 没退出，或同时开了两个。")
+			hint = "\n\n端口被占用。可能是上一个 SCPANEL 没退出，或同时开了两个。\n" +
+				"请在任务管理器结束残留的 scpanel.exe，或修改 scpanel.json 里的 listen 端口后重试。"
+		}
+		fmt.Fprintln(os.Stderr, "启动失败：无法监听 "+cfg.Listen)
+		// GUI 子系统没有控制台，静默退出用户只会看到窗口闪一下。
+		// 启动期弹框是安全的：窗口还没创建，不会有界面线程被锁住。
+		ui.FatalError("SCPANEL 启动失败",
+			fmt.Sprintf("无法监听 %s：%v%s", cfg.Listen, err, hint))
+		os.Exit(1)
+	}
+	app.logf("监听 %s", cfg.Listen)
+
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		app.logf("监听 %s", cfg.Listen)
-		if err := httpSrv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+		if err := httpSrv.Serve(ln); err != nil && err != http.ErrServerClosed {
 			app.logf("HTTP 服务出错: %v", err)
 		}
 	}()
@@ -335,6 +357,16 @@ func (a *app) Info() map[string]string {
 		"detail":      detail,
 		"clients":     fmt.Sprintf("%d", a.srv.Hub().Count()),
 	}
+}
+
+// isAddrInUse 判断错误是否为「端口已被占用」。
+func isAddrInUse(err error) bool {
+	var se syscall.Errno
+	if errors.As(err, &se) {
+		const wsaeAddrInUse = 10048
+		return se == wsaeAddrInUse
+	}
+	return strings.Contains(err.Error(), "Only one usage of each socket address")
 }
 
 // MarshalFrame 供测试用：确认帧能被正确序列化。

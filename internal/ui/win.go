@@ -205,6 +205,16 @@ var (
 
 // NotifyUpdate 记录一个待提示的更新，由 UI 线程弹出。
 // 不能直接弹窗：调用方在后台协程里，Win32 要求 UI 操作在窗口线程。
+// FatalError 在启动失败时弹出提示并退出。
+//
+// 启动期的模态框是安全的：此时窗口还没创建，没有界面线程会被它锁住。
+// 运行期不能用模态框（会表现成「未响应」），所以这是唯一保留它的地方。
+func FatalError(title, text string) {
+	const mbOK = 0x00000000
+	const mbIconError = 0x00000010
+	messageBox(text, title, mbOK|mbIconError)
+}
+
 func NotifyUpdate(a App, rel *update.Release) {
 	updMu.Lock()
 	updPending = rel
