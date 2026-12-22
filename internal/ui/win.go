@@ -306,49 +306,49 @@ func buildControls(hInst uintptr) {
 	}
 
 	// 只读多行文本：对外地址、状态
-	ctrlInfo = mk("STATIC", "", wsChild|wsVisible|ssLeft, 16, 12, 732, 192, idInfo)
+	ctrlInfo = mk("STATIC", "", wsChild|wsVisible|ssLeft, 16, 12, 732, 216, idInfo)
 	pSendMessage.Call(ctrlInfo, wmSetFont, hFontMono, 1)
 	noTheme(ctrlInfo)
 
 	// 令牌：只读但可选中复制
 	ctrlTokenLabel := mk("STATIC", "访问令牌（选中后 Ctrl+C 复制）",
-		wsChild|wsVisible|ssLeft, 16, 214, 420, 28, idLabel)
+		wsChild|wsVisible|ssLeft, 16, 238, 420, 28, idLabel)
 	pSendMessage.Call(ctrlTokenLabel, wmSetFont, hFont, 1)
 	noTheme(ctrlTokenLabel)
 
-	ctrlToken = mk("EDIT", "", wsChild|wsVisible|wsTabStop|wsBorder|esReadOnly, 16, 248, 732, 30, idToken)
+	ctrlToken = mk("EDIT", "", wsChild|wsVisible|wsTabStop|wsBorder|esReadOnly, 16, 272, 732, 30, idToken)
 	pSendMessage.Call(ctrlToken, wmSetFont, hFontMono, 1)
 	noTheme(ctrlToken)
 
 	// 口令输入
 	ctrlLabel = mk("STATIC", "遥测口令（游戏内 Options → Comms）",
-		wsChild|wsVisible|ssLeft, 16, 292, 580, 28, 0)
+		wsChild|wsVisible|ssLeft, 16, 316, 580, 28, 0)
 	pSendMessage.Call(ctrlLabel, wmSetFont, hFont, 1)
 	noTheme(ctrlLabel)
 
-	ctrlPass = mk("EDIT", "", wsChild|wsVisible|wsTabStop|wsBorder|esPassword, 16, 326, 580, 30, idPass)
+	ctrlPass = mk("EDIT", "", wsChild|wsVisible|wsTabStop|wsBorder|esPassword, 16, 350, 580, 30, idPass)
 	pSendMessage.Call(ctrlPass, wmSetFont, hFontMono, 1)
 	noTheme(ctrlPass)
 
-	ctrlApply = mk("BUTTON", "应用口令", wsChild|wsVisible|wsTabStop|bsOwnerDraw, 608, 326, 140, 30, idApply)
+	ctrlApply = mk("BUTTON", "应用口令", wsChild|wsVisible|wsTabStop|bsOwnerDraw, 608, 350, 140, 30, idApply)
 
 	// 日志
-	logLabel := mk("STATIC", "运行日志", wsChild|wsVisible|ssLeft, 16, 370, 200, 28, 0)
+	logLabel := mk("STATIC", "运行日志", wsChild|wsVisible|ssLeft, 16, 394, 200, 28, 0)
 	pSendMessage.Call(logLabel, wmSetFont, hFont, 1)
 	noTheme(logLabel)
 
 	ctrlLog = mk("EDIT", "",
 		wsChild|wsVisible|esMultiline|esReadOnly|esAutoVScroll,
-		16, 404, 732, 186, idLog)
+		16, 428, 732, 186, idLog)
 	pSendMessage.Call(ctrlLog, wmSetFont, hFontMono, 1)
 	noTheme(ctrlLog)
 
 	// 底部按钮
-	ctrlOpen = mk("BUTTON", "打开面板", wsChild|wsVisible|wsTabStop|bsOwnerDraw, 16, 604, 150, 36, idOpen)
-	ctrlUpdate = mk("BUTTON", "检查更新", wsChild|wsVisible|wsTabStop|bsOwnerDraw, 178, 604, 150, 36, idUpdate)
+	ctrlOpen = mk("BUTTON", "打开面板", wsChild|wsVisible|wsTabStop|bsOwnerDraw, 16, 628, 150, 36, idOpen)
+	ctrlUpdate = mk("BUTTON", "检查更新", wsChild|wsVisible|wsTabStop|bsOwnerDraw, 178, 628, 150, 36, idUpdate)
 
 	// 有新版本时才显示；平时隐藏，不占位
-	ctrlDownload = mk("BUTTON", "打开下载页", wsChild|wsTabStop|bsOwnerDraw, 340, 604, 170, 36, idDownload)
+	ctrlDownload = mk("BUTTON", "打开下载页", wsChild|wsTabStop|bsOwnerDraw, 340, 628, 170, 36, idDownload)
 	showWindow(ctrlDownload, false)
 
 	refresh()

@@ -21,7 +21,7 @@ type Config struct {
 	GameDir string `json:"game_dir"`
 	// AllowRisky 放行会改变飞船状态的动作（默认关）
 	AllowRisky bool `json:"allow_risky"`
-	// CheckUpdate 是否通过 GitHub 检查更新
+	// CheckUpdate 是否通过 GitHub 检查更新（默认开启，可在配置里关掉）
 	CheckUpdate bool `json:"check_update"`
 	// Inject 保存前端注入的 CSS / JS，跨浏览器生效
 	Inject Inject `json:"inject"`
@@ -67,7 +67,9 @@ func Load() (*Config, error) {
 	p := Path()
 	c := &Config{}
 
+	exists := false
 	if b, err := os.ReadFile(p); err == nil {
+		exists = true
 		// 解析失败不致命，用默认值继续，避免配置文件损坏导致 exe 起不来
 		_ = json.Unmarshal(b, c)
 	}
@@ -79,6 +81,11 @@ func Load() (*Config, error) {
 	}
 	if c.Token == "" {
 		c.Token = newToken()
+		changed = true
+	}
+	// 首次生成配置时默认开启更新检查；已存在的配置尊重用户的选择
+	if !exists {
+		c.CheckUpdate = true
 		changed = true
 	}
 	if c.GameDir == "" {

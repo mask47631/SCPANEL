@@ -158,6 +158,9 @@ type app struct {
 	cacheMu     sync.RWMutex
 	gameVersion string
 	lanIPs      []string
+
+	// 排查提示只在首次进入不可用状态时打印一次，避免刷屏
+	hintShown bool
 }
 
 // refreshCache 刷新昂贵的状态。首次立即执行，之后每 30 秒一次。
@@ -242,6 +245,10 @@ func (a *app) onFrame(frame *pb.TelemetryStreamResponse) {
 
 func (a *app) onState(st telemetry.State, detail string) {
 	a.logf("遥测状态: %s %s", st.String(), detail)
+	if st == telemetry.StateUnavailable && !a.hintShown {
+		a.hintShown = true
+		a.logf("提示：请确认游戏已启动，且已在 Options → Comms 中开启 Game Telemetry")
+	}
 	a.srv.Hub().BroadcastMessage(map[string]any{
 		"type":    "state",
 		"state":   st.String(),

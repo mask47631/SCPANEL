@@ -167,7 +167,7 @@ func (c *Client) Run(ctx context.Context) {
 
 		// 口令错时重连没有意义，等用户换口令
 		if err == errAuth {
-			c.setState(StateAuthFailed, "口令错误或已失效，请在游戏内重新复制口令")
+			c.setState(StateAuthFailed, "口令错误或已失效")
 			select {
 			case <-ctx.Done():
 				return
@@ -176,7 +176,7 @@ func (c *Client) Run(ctx context.Context) {
 			continue
 		}
 		if err == errNoPassphrase {
-			c.setState(StateNoPassphrase, "游戏尚未生成口令，请先在游戏内开启遥测")
+			c.setState(StateNoPassphrase, "游戏尚未生成口令")
 			select {
 			case <-ctx.Done():
 				return
@@ -185,7 +185,7 @@ func (c *Client) Run(ctx context.Context) {
 			continue
 		}
 
-		c.setState(StateUnavailable, "无法连接游戏遥测服务（确认游戏已启动且已开启 Game Telemetry）")
+		c.setState(StateUnavailable, "无法连接游戏遥测服务")
 
 		select {
 		case <-ctx.Done():
