@@ -81,6 +81,13 @@
   flex: none;
 }
 
+.icon-btn.off,
+.icon-btn:disabled {
+  border-color: var(--cell-off);
+  color: var(--dim);
+  cursor: not-allowed;
+}
+
 .icon-btn svg {
   width: 1.13rem;
   height: 1.13rem;

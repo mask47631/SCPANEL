@@ -21,6 +21,7 @@ export default function App() {
   const [exeInfo, setExeInfo] = useState(null)
   const [dangerPending, setDangerPending] = useState(null)
   const [emoteOpen, setEmoteOpen] = useState(false)
+  const [isFull, setIsFull] = useState(false)
 
   const { state, detail, frame } = useTelemetry()
   const { hello, actions, dangerous } = useHello()
@@ -31,6 +32,31 @@ export default function App() {
     if (toastTimer.current) clearTimeout(toastTimer.current)
     toastTimer.current = setTimeout(() => setToast(null), 2600)
   }, [])
+
+  // 全屏状态以浏览器为准：用户按 Esc 退出时也要跟着变，
+  // 所以监听 fullscreenchange 而不是只靠自己的点击。
+  useEffect(() => {
+    const sync = () => setIsFull(!!document.fullscreenElement)
+    sync()
+    document.addEventListener('fullscreenchange', sync)
+    return () => document.removeEventListener('fullscreenchange', sync)
+  }, [])
+
+  const enterFull = useCallback(async () => {
+    try {
+      await document.documentElement.requestFullscreen()
+    } catch {
+      showToast('浏览器拒绝了全屏请求', true)
+    }
+  }, [showToast])
+
+  const exitFull = useCallback(async () => {
+    try {
+      await document.exitFullscreen()
+    } catch {
+      showToast('退出全屏失败', true)
+    }
+  }, [showToast])
 
   // 启动时应用已保存的注入
   useEffect(() => {
@@ -169,6 +195,25 @@ export default function App() {
         </div>
         <div className="spacer" />
         <span className="ver">v{APP_VERSION}</span>
+        {/* 两个按钮互斥：已在全屏时「进入」置灰，未在全屏时「退出」置灰 */}
+        <button
+          className={'icon-btn' + (isFull ? ' off' : '')}
+          onClick={enterFull}
+          disabled={isFull}
+          aria-label="进入全屏"
+          title={isFull ? '已在全屏' : '进入全屏'}
+        >
+          <Icon name="fullscreen" />
+        </button>
+        <button
+          className={'icon-btn' + (isFull ? '' : ' off')}
+          onClick={exitFull}
+          disabled={!isFull}
+          aria-label="退出全屏"
+          title={isFull ? '退出全屏' : '当前不在全屏'}
+        >
+          <Icon name="fullscreenExit" />
+        </button>
         <button className="icon-btn" onClick={() => setSettingsOpen(true)} aria-label="设置">
           <Icon name="settings" />
         </button>
