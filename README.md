@@ -50,10 +50,19 @@ cd web
 npm ci
 npm run build
 
-# exe
+# exe（版本号自动取最近的 git 标签）
 cd ..
-go build -ldflags="-s -w -H=windowsgui -X main.version=0.1.0" -o scpanel.exe ./cmd/scpanel
+./scripts/build.sh
 ```
+
+也可以手动指定版本：
+
+```bash
+go build -ldflags="-s -w -H=windowsgui -X main.version=0.1.7" -o scpanel.exe ./cmd/scpanel
+```
+
+**不传 `-X main.version` 时版本显示为 `dev`** —— 这是有意为之，
+避免本地构建显示一个与实际发布版本不符的旧版本号。
 
 `-H=windowsgui` 把可执行文件切成 GUI 子系统，双击运行时不会再弹出一个 CMD 窗口。
 调试时如果想在终端里看日志，去掉这个参数即可（exe 窗口内的日志面板不受影响）。

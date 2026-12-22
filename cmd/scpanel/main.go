@@ -28,8 +28,11 @@ import (
 	"scpanel/internal/update"
 )
 
-// version 由构建时的 -ldflags 注入。
-var version = "0.1.0"
+// version 由构建时的 -ldflags 注入（-X main.version=x.y.z）。
+// 默认值是 dev：本地直接 go build 时显示 dev，一眼能看出不是发布版，
+// 不会像写死版本号那样让人误以为「版本没跟着发布更新」。
+// 用 scripts/build.sh 构建会自动取最近的 git 标签。
+var version = "dev"
 
 // repo 是用于检查更新的 GitHub 仓库。
 const repo = "mask47631/SCPANEL"
