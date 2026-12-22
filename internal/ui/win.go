@@ -508,8 +508,14 @@ func getText(h uintptr) string {
 	return windows.UTF16ToString(buf[:n])
 }
 
+// Beat 由界面线程每秒调用一次，供看门狗判断界面线程是否卡住。
+var Beat func()
+
 // refresh 刷新界面上的状态与日志。
 func refresh() {
+	if Beat != nil {
+		Beat()
+	}
 	if mainApp == nil || ctrlInfo == 0 {
 		return
 	}

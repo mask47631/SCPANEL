@@ -15,9 +15,11 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -139,6 +141,9 @@ func main() {
 		go app.checkUpdate(ctx, false)
 	}
 
+	startWatchdog()
+	ui.Beat = func() { lastUIBeat.Store(time.Now().UnixNano()) }
+
 	// ---- 界面（阻塞到窗口关闭）----
 	go func() {
 		sig := make(chan os.Signal, 1)
@@ -180,6 +185,43 @@ type app struct {
 	hintShown bool
 }
 
+// ---- 看门狗 ----
+// 界面线程每 1 秒调一次 refresh()，会更新 lastUIBeat。
+// 若超过 uiStallLimit 没有任何更新，说明界面线程卡住了，
+// 这时把所有协程栈 dump 到 scpanel-hang.log，下次复现时能直接看到卡在哪。
+var lastUIBeat atomic.Int64
+
+const uiStallLimit = 5 * time.Second
+
+func startWatchdog() {
+	lastUIBeat.Store(time.Now().UnixNano())
+	go func() {
+		for {
+			time.Sleep(2 * time.Second)
+			last := time.Unix(0, lastUIBeat.Load())
+			if time.Since(last) < uiStallLimit {
+				continue
+			}
+			// 只 dump 一次，避免刷爆磁盘
+			dumpStacks()
+			// 记下后把心跳推后，避免重复 dump
+			lastUIBeat.Store(time.Now().UnixNano())
+		}
+	}()
+}
+
+func dumpStacks() {
+	buf := make([]byte, 1<<20)
+	n := runtime.Stack(buf, true)
+	f, err := os.Create("scpanel-hang.log")
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	fmt.Fprintf(f, "=== 界面线程卡住，dump 于 %s ===\n\n", time.Now().Format("2006-01-02 15:04:05"))
+	f.Write(buf[:n])
+}
+
 // refreshCache 刷新昂贵的状态。首次立即执行，之后每 30 秒一次。
 func (a *app) refreshCache() {
 	gv := config.GameVersion(a.cfg.GameDir)
@@ -209,7 +251,9 @@ func (a *app) logf(format string, args ...any) {
 	}
 	a.mu.Unlock()
 
-	fmt.Println(line)
+	// 不写 stdout：GUI 子系统下它可能是无效句柄，也可能是没人读的管道，
+	// 管道写满时 fmt.Println 会永久阻塞，把调用它的线程卡死。
+	// 日志已经有界面面板和 WebSocket 广播两个出口。
 	if a.srv != nil && a.srv.Hub() != nil {
 		a.srv.Hub().BroadcastMessage(map[string]any{"type": "log", "message": msg})
 	}
