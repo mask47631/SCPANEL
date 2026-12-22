@@ -300,7 +300,9 @@ export const BUTTONS = [
     icon: 'emote',
     // 特殊：点击打开选择框，选中后才触发具体表情动作。
     action: '__emote_picker__',
-    scope: 'player',
+    // 表情只在步行 / EVA 时可用，坐进驾驶舱游戏会返回 MAP_INACTIVE。
+    // 所以用 foot 作用域：坐姿时置灰，而不是让人点了才知道不行。
+    scope: 'foot',
     on: () => false,
   },
 ]
@@ -470,7 +472,16 @@ function Button({ b, ctx, isDanger, onTrigger, onDanger, onEmote, busy }) {
     b.action === EMOTE_PICKER
       ? ctx.actionSet.size === 0 || ctx.hasEmote
       : ctx.actionSet.size === 0 || ctx.actionSet.has(b.action)
-  const ctxOk = b.scope === 'player' ? true : ctx.hasShip && ctx.seated
+  // 作用域：
+  //   player —— 任何时候都可用（终端、星图、面罩）
+  //   foot   —— 只在非坐姿时可用（表情：坐进驾驶舱游戏返回 MAP_INACTIVE）
+  //   ship   —— 需在飞船里且已入座
+  const ctxOk =
+    b.scope === 'player'
+      ? true
+      : b.scope === 'foot'
+        ? !ctx.seated
+        : ctx.hasShip && ctx.seated
   const available = known && ctxOk
   const active = available && b.on(ctx.vehicle, ctx.frame)
 
@@ -490,7 +501,9 @@ function Button({ b, ctx, isDanger, onTrigger, onDanger, onEmote, busy }) {
         !known
           ? `当前游戏版本未提供动作 ${b.action}`
           : !ctxOk
-            ? '当前情境不可用'
+            ? b.scope === 'foot'
+              ? '坐进驾驶舱后不可用（表情只能在步行时做）'
+              : '当前情境不可用'
             : b.need
               ? `${b.need}\n动作：${b.action}`
               : b.action
