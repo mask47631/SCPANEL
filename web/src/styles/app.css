@@ -1,0 +1,834 @@
+/* ============================================================
+   应用外壳布局
+   目标：任何分辨率下都不出现滚动条
+   手段：根字号随视口缩放 + grid 弹性轨道 + 溢出时等比缩小兜底
+   ============================================================ */
+
+.app {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* 溢出安全网的容器：占满可用空间，不滚动 */
+.fit-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  position: relative;
+}
+
+/* 内容层：自然高度。
+   超出视口时由 useFitScale 缩小根字号整体等比适配——
+   不用 transform，所以布局始终铺满 100% 宽度，不会留空白。 */
+.fit-inner {
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---------- 顶部工具条 ---------- */
+.topbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.88rem;
+  padding: 0.62rem 1.25rem;
+  border-bottom: 0.0625rem solid var(--cell-off);
+}
+
+.topbar .spacer {
+  flex: 1 1 auto;
+}
+
+.topbar .status {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+.dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--dim);
+  flex: none;
+}
+
+.dot.ok {
+  background: var(--fg);
+}
+
+.dot.bad {
+  background: var(--red);
+}
+
+.icon-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 0.0625rem solid var(--cell-off);
+  border-radius: 0.56rem;
+  background: transparent;
+  color: var(--fg);
+  cursor: pointer;
+  flex: none;
+}
+
+.icon-btn svg {
+  width: 1.13rem;
+  height: 1.13rem;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.icon-btn:hover {
+  border-color: var(--fg);
+}
+
+.icon-btn:focus-visible {
+  outline: 0.125rem solid var(--fg);
+  outline-offset: 0.13rem;
+}
+
+/* 版本号：放在角落，不抢视线 */
+.ver {
+  font-family: var(--mono);
+  font-size: 0.69rem;
+  color: var(--dim);
+  white-space: nowrap;
+  letter-spacing: 0.02em;
+}
+
+/* ---------- 面板 ---------- */
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.94rem;
+  padding: 0.94rem 1.25rem 1.06rem;
+}
+
+.p-head {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  gap: 1.25rem;
+  padding-bottom: 0.94rem;
+  border-bottom: 0.0625rem solid var(--cell-off);
+}
+
+.p-title {
+  min-width: 0;
+}
+
+.ship-name {
+  font-size: 1.25rem;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ship-en {
+  margin-left: 0.62rem;
+  font-size: 0.82rem;
+  font-weight: 400;
+  color: var(--dim);
+}
+
+.ship-meta {
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+  color: var(--dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-left: auto;
+  justify-content: flex-end;
+}
+
+.p-sec {
+  flex: none;
+}
+
+/* 主体区块：两列网格，自然高度。
+   不用 CSS 多列：多列在容器高度受限时会把放不下的内容溢出成新列并被裁掉，
+   表现就是「底部区块凭空消失」。高度交给内容，超出视口由 useFitScale 整体缩小。 */
+.p-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1.25rem 2rem;
+  align-items: start;
+}
+
+.p-col {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.06rem;
+  container-type: inline-size;
+}
+
+.p-body > .block {
+  break-inside: avoid;
+  -webkit-column-break-inside: avoid;
+  page-break-inside: avoid;
+  margin-bottom: 1.25rem;
+}
+
+.p-body > .block:last-child {
+  margin-bottom: 0;
+}
+
+.block {
+  min-width: 0;
+}
+
+.bars {
+  display: grid;
+  gap: 0.62rem;
+}
+
+/* ---------- 按钮分组 ---------- */
+/* 常规按钮组：一行到底不换行，组间自动均分剩余宽度，让按钮横向铺满。
+   视口窄时由 useFitScale 按宽度整体缩小，不会横向溢出。 */
+.btn-groups {
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: space-between;
+  gap: 0.62rem 1.25rem;
+  align-items: flex-start;
+}
+
+/* 危险操作区：整组居中 */
+.btn-groups-center {
+  justify-content: center;
+}
+
+.btn-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.56rem;
+  flex: none;
+  min-width: 0;
+}
+
+.btn-group-h {
+  font-size: 0.69rem;
+  letter-spacing: 0.14em;
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+.btn-group-danger .btn-group-h {
+  text-align: center;
+}
+
+.btn-group-h-danger {
+  color: var(--red);
+}
+
+/* 危险操作区：放在面板底部，用分隔线与常规内容隔开 */
+.p-sec-danger {
+  padding-top: 1rem;
+  border-top: 0.0625rem solid var(--cell-off);
+}
+
+.btn-group-danger .btns {
+  gap: 0.75rem;
+  justify-content: center;
+}
+
+.btn-group .btns {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.62rem;
+}
+
+/* ---------- 武器 ---------- */
+.wpn {
+  display: grid;
+  gap: 0.38rem;
+}
+
+/* 列足够宽时武器排成两列，高度接近减半——这是整体高度的最大单项 */
+@container (min-width: 430px) {
+  .wpn {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0.38rem 0.5rem;
+  }
+}
+
+.wpn-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 0.62rem;
+  align-items: center;
+  border: 0.0625rem solid var(--cell-off);
+  border-radius: 0.62rem;
+  padding: 0.31rem 0.62rem;
+}
+
+.wpn-main {
+  min-width: 0;
+}
+
+.wpn-name {
+  font-size: 0.82rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wpn-size {
+  margin-left: 0.5rem;
+  font-family: var(--mono);
+  font-size: 0.69rem;
+  color: var(--dim);
+}
+
+.wpn-raw {
+  margin-top: 0.13rem;
+  font-family: var(--mono);
+  font-size: 0.69rem;
+  color: var(--dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cms {
+  display: flex;
+  gap: 1.25rem;
+  margin-top: 0.75rem;
+}
+
+.cms-item {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.cms-k {
+  font-size: 0.75rem;
+  color: var(--dim);
+}
+
+.cms-v {
+  font-size: 0.94rem;
+}
+
+/* ---------- 键值表 ---------- */
+.kv {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.kv-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 1rem;
+  align-items: baseline;
+}
+
+.kv-row dt {
+  color: var(--dim);
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+.kv-row dd {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.82rem;
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kv-cols {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.25rem 2rem;
+}
+
+/* 自适应键值表：列宽够就两列，不够就单列 */
+.kv-adaptive {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@container (min-width: 430px) {
+  .kv-adaptive {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 1.5rem;
+  }
+}
+
+/* ---------- 位置 ---------- */
+.crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.38rem;
+  font-size: 0.82rem;
+}
+
+.crumb-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+}
+
+.crumbs .sep {
+  color: var(--dim);
+}
+
+.crumbs .jur {
+  margin-left: 0.38rem;
+  border: 0.0625rem solid var(--cell-off);
+  border-radius: 0.38rem;
+  padding: 0.13rem 0.56rem;
+  font-size: 0.75rem;
+  color: var(--dim);
+}
+
+.contract-text {
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+/* ---------- 连接界面 ---------- */
+.connect {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+}
+
+.connect-card {
+  width: min(26rem, 100%);
+  border: 0.0625rem solid var(--cell-off);
+  border-radius: 1rem;
+  padding: 1.75rem;
+}
+
+.connect-card h1 {
+  font-size: 1.19rem;
+  font-weight: 500;
+}
+
+.connect-card .sub {
+  margin-top: 0.38rem;
+  font-size: 0.82rem;
+  color: var(--dim);
+  line-height: 1.6;
+}
+
+.field {
+  margin-top: 1.06rem;
+}
+
+.field label {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--dim);
+  margin-bottom: 0.38rem;
+}
+
+.field input,
+.field textarea {
+  width: 100%;
+  border: 0.0625rem solid var(--cell-off);
+  border-radius: 0.56rem;
+  background: transparent;
+  color: var(--fg);
+  font-family: var(--mono);
+  font-size: 0.88rem;
+  padding: 0.62rem 0.75rem;
+  outline: none;
+}
+
+.field input:focus,
+.field textarea:focus {
+  border-color: var(--fg);
+}
+
+.field .hint {
+  margin-top: 0.31rem;
+  font-size: 0.69rem;
+  color: var(--dim);
+  line-height: 1.5;
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7rem;
+  gap: 0.62rem;
+}
+
+.btn-wide {
+  width: 100%;
+  height: 2.75rem;
+  flex-direction: row;
+  gap: 0.5rem;
+  margin-top: 1.38rem;
+  font-size: 0.88rem;
+}
+
+.btn-wide svg {
+  width: 1.13rem;
+  height: 1.13rem;
+}
+
+.msg {
+  margin-top: 0.88rem;
+  font-size: 0.75rem;
+  line-height: 1.6;
+  color: var(--dim);
+}
+
+.msg.err {
+  color: var(--red);
+}
+
+/* ---------- 提示条 ---------- */
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: 1.25rem;
+  transform: translateX(-50%);
+  border: 0.0625rem solid var(--fg);
+  border-radius: 0.62rem;
+  background: var(--bg);
+  padding: 0.56rem 1rem;
+  font-size: 0.82rem;
+  z-index: 30;
+  white-space: nowrap;
+  max-width: 92%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.toast.err {
+  border-color: var(--red);
+  color: var(--red);
+}
+
+/* ---------- 模态 ---------- */
+.modal-mask {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.82);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  z-index: 40;
+}
+
+.modal {
+  width: min(44rem, 100%);
+  height: min(36rem, 100%);
+  display: flex;
+  flex-direction: column;
+  border: 0.0625rem solid var(--cell-off);
+  border-radius: 1rem;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.modal-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.88rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 0.0625rem solid var(--cell-off);
+}
+
+.modal-head h2 {
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+/* 弹窗内容区：弹性填满，不产生页面滚动条 */
+.modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 1.25rem;
+}
+
+.modal-foot {
+  flex: none;
+  display: flex;
+  gap: 0.62rem;
+  justify-content: flex-end;
+  padding: 0.88rem 1.25rem;
+  border-top: 0.0625rem solid var(--cell-off);
+}
+
+.btn-text {
+  appearance: none;
+  border: 0.0625rem solid var(--cell-off);
+  border-radius: 0.56rem;
+  background: transparent;
+  color: var(--fg);
+  font-family: var(--font);
+  font-size: 0.82rem;
+  padding: 0.5rem 1rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-text:hover {
+  border-color: var(--fg);
+}
+
+.btn-text.primary {
+  background: var(--fg);
+  border-color: var(--fg);
+  color: #000000;
+}
+
+.btn-text:disabled {
+  color: var(--dim);
+  border-color: var(--cell-off);
+  cursor: not-allowed;
+  background: transparent;
+}
+
+.tabs {
+  flex: none;
+  display: flex;
+  gap: 0.38rem;
+  margin-bottom: 1.06rem;
+}
+
+.tab {
+  appearance: none;
+  border: 0.0625rem solid var(--cell-off);
+  border-radius: 0.56rem;
+  background: transparent;
+  color: var(--dim);
+  font-family: var(--font);
+  font-size: 0.82rem;
+  padding: 0.44rem 0.94rem;
+  cursor: pointer;
+}
+
+.tab.on {
+  border-color: var(--fg);
+  color: var(--fg);
+}
+
+/* 代码框弹性填满弹窗剩余空间，不撑破布局 */
+.code-area {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  border: 0.0625rem solid var(--cell-off);
+  border-radius: 0.56rem;
+  background: transparent;
+  color: var(--fg);
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  line-height: 1.55;
+  padding: 0.75rem;
+  outline: none;
+  resize: none;
+  tab-size: 2;
+  overflow: auto;
+}
+
+.code-area:focus {
+  border-color: var(--fg);
+}
+
+.sec-note {
+  flex: none;
+  font-size: 0.75rem;
+  color: var(--dim);
+  line-height: 1.65;
+  margin-bottom: 0.75rem;
+}
+
+.sec-note code {
+  font-family: var(--mono);
+  color: var(--fg-near);
+}
+
+/* 关于页：内容少，顶部对齐即可 */
+.about-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.about-grid {
+  display: grid;
+  gap: 0.5rem;
+  font-size: 0.82rem;
+}
+
+.about-row {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr);
+  gap: 1rem;
+  align-items: baseline;
+}
+
+.about-row .k {
+  color: var(--dim);
+}
+
+.about-row .v {
+  font-family: var(--mono);
+  word-break: break-all;
+}
+
+.disclaimer {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 0.0625rem solid var(--cell-off);
+  font-size: 0.75rem;
+  color: var(--dim);
+  line-height: 1.7;
+}
+
+/* ---------- 危险确认弹窗 ---------- */
+.modal-danger {
+  width: min(34rem, 100%);
+  height: auto;
+  border-color: var(--red);
+}
+
+.modal-danger .modal-head {
+  color: var(--red);
+}
+
+.modal-danger .modal-head h2 {
+  color: var(--red);
+}
+
+.danger-name {
+  font-size: 1.25rem;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.danger-desc {
+  margin-top: 0.62rem;
+  font-size: 0.88rem;
+  line-height: 1.65;
+  color: var(--fg-near);
+}
+
+.danger-note {
+  margin-top: 1.06rem;
+  border-left: 0.125rem solid var(--red);
+  padding-left: 0.88rem;
+  font-size: 0.82rem;
+  line-height: 1.7;
+  color: var(--dim);
+}
+
+.danger-note b {
+  color: var(--fg);
+  font-weight: 500;
+}
+
+.danger-final {
+  color: var(--fg-near);
+}
+
+.danger-steps {
+  margin-top: 1.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.step-dot {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  border: 0.0625rem solid var(--cell-off);
+  color: var(--dim);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  flex: none;
+}
+
+.step-dot.on {
+  border-color: var(--red);
+  color: var(--red);
+}
+
+.step-line {
+  width: 2rem;
+  height: 0.0625rem;
+  background: var(--cell-off);
+}
+
+.step-text {
+  margin-left: 0.5rem;
+  font-size: 0.75rem;
+  color: var(--dim);
+}
+
+.btn-text.danger-outline {
+  border-color: var(--red);
+  color: var(--red);
+}
+
+.btn-text.danger-solid {
+  background: var(--red);
+  border-color: var(--red);
+  color: #000000;
+}
+
+.btn-text.danger-solid.risky {
+  background: var(--amber);
+  border-color: var(--amber);
+}
+
+/* ---------- 宽屏适配：超宽屏加到三列 ---------- */
+@media (min-aspect-ratio: 21/9) {
+  .p-body {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .p-col:nth-child(2) {
+    display: contents;
+  }
+}
+
+/* 竖屏：单列 */
+@media (max-aspect-ratio: 1/1) {
+  .p-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,0 +1,409 @@
+import { opt, enumName } from '../lib/telemetry'
+import Icon from './Icon'
+
+/**
+ * 系统按钮配置
+ *
+ * 动作名必须与 exe 运行时 ListTriggerableActions 返回的一致。
+ * 这里只声明「想要哪些按钮」，实际可用性由运行时清单决定：
+ *   - 动作不在清单里 → 不可用（灰）
+ *   - 动作在黑名单里 → 不可用（灰），exe 侧也会拒绝
+ *   - 上下文不匹配（步行时点飞船按钮）→ 不可用（灰）
+ *
+ * 这样游戏版本更新、动作改名或增删时，按钮会自动变灰而不是报错。
+ *
+ * on(state) 返回 true 表示激活态。
+ */
+export const BUTTONS = [
+  {
+    id: 'power',
+    label: '电源',
+    icon: 'power',
+    action: 'v_power_toggle',
+    scope: 'ship',
+    on: (v) => opt(v, 'state', 'power', 'powerplants') === true,
+  },
+  {
+    id: 'shield',
+    label: '护盾',
+    icon: 'shield',
+    action: 'v_power_toggle_shields',
+    scope: 'ship',
+    on: (v) => opt(v, 'state', 'power', 'shield_generators') === true,
+  },
+  {
+    id: 'thrust',
+    label: '推进',
+    icon: 'thrust',
+    action: 'v_power_toggle_thrusters',
+    scope: 'ship',
+    on: (v) => opt(v, 'state', 'power', 'engines') === true,
+  },
+  {
+    id: 'weapon',
+    label: '武器',
+    icon: 'weapon',
+    action: 'v_power_toggle_weapons',
+    scope: 'ship',
+    on: (v) => opt(v, 'state', 'power', 'weapons') === true,
+  },
+  {
+    id: 'gear',
+    label: '起落架',
+    icon: 'gear',
+    action: 'v_deploy_landing_system',
+    scope: 'ship',
+    // 官方文档给出的动作名；运行时不在清单里会自动变灰
+    on: (v) => opt(v, 'state', 'flight', 'state', 'gear') === 'VEHICLE_COMPONENT_DEPLOYMENT_STATE_DEPLOYED',
+  },
+  {
+    id: 'lights',
+    label: '灯光',
+    icon: 'light',
+    action: 'v_lights',
+    scope: 'ship',
+    on: (v) => opt(v, 'state', 'lights_enabled') === true,
+  },
+  {
+    id: 'doors',
+    label: '舱门',
+    icon: 'door',
+    action: 'v_toggle_all_doors',
+    scope: 'ship',
+    on: (v) => opt(v, 'state', 'doors', 'open_state') === 'DOOR_OPEN_STATE_OPENED',
+  },
+  {
+    id: 'quantum',
+    label: '量子',
+    icon: 'quantum',
+    action: 'v_toggle_qdrive_engagement',
+    scope: 'ship',
+    on: (v) => {
+      const s = opt(v, 'state', 'quantum_travel', 'state')
+      return !!s && s !== 'QUANTUM_TRAVEL_STATE_OFF' && s !== 'QUANTUM_TRAVEL_STATE_UNSPECIFIED'
+    },
+  },
+  {
+    id: 'ping',
+    label: '扫描',
+    icon: 'ping',
+    action: 'v_invoke_ping',
+    scope: 'ship',
+    // 蓄力扫描，支持按住
+    on: () => false,
+  },
+  {
+    id: 'ready',
+    label: '就绪',
+    icon: 'ready',
+    action: 'v_flightready',
+    scope: 'ship',
+    on: () => false,
+  },
+  {
+    id: 'dock',
+    label: '对接',
+    icon: 'dock',
+    action: 'v_toggle_docking_request',
+    scope: 'ship',
+    on: () => false,
+  },
+  {
+    id: 'hail',
+    label: '呼叫',
+    icon: 'hail',
+    action: 'v_target_hail',
+    scope: 'ship',
+    on: () => false,
+  },
+  {
+    id: 'mode',
+    label: '模式',
+    icon: 'mode',
+    action: 'v_operator_mode_cycle_forward',
+    scope: 'ship',
+    on: () => false,
+  },
+  {
+    id: 'mobiglas',
+    label: '终端',
+    icon: 'mobiglas',
+    action: 'mobiglas',
+    scope: 'player',
+    on: () => false,
+  },
+  {
+    id: 'starmap',
+    label: '星图',
+    icon: 'starmap',
+    action: 'v_starmap',
+    scope: 'player',
+    on: () => false,
+  },
+  {
+    id: 'visor',
+    label: '面罩',
+    icon: 'visor',
+    action: 'visor_wipe',
+    scope: 'player',
+    on: () => false,
+  },
+]
+
+/**
+ * 危险动作：游戏端没有确认机制，必须走二次确认。
+ * level: 'danger' 后果不可逆 / 'risky' 改变飞船可进入状态
+ */
+export const DANGER_BUTTONS = [
+  {
+    id: 'selfdestruct',
+    label: '自毁',
+    icon: 'boom',
+    action: 'v_self_destruct',
+    scope: 'ship',
+    level: 'danger',
+    desc: '启动飞船自毁程序。倒计时结束后飞船爆炸，载具可能永久损失。',
+    on: () => false,
+  },
+  {
+    id: 'eject',
+    label: '弹射',
+    icon: 'eject',
+    action: 'v_eject',
+    scope: 'ship',
+    level: 'danger',
+    desc: '从当前座位弹射出去。弹射后你将离开飞船，座椅内其他成员不受影响。',
+    on: () => false,
+  },
+  {
+    id: 'poweroff',
+    label: '全船断电',
+    icon: 'power',
+    action: 'v_power_set_off',
+    scope: 'ship',
+    level: 'danger',
+    desc: '关闭全船所有系统供电。护盾、武器、生命维持都会停机，飞船进入瘫痪状态。',
+    on: () => false,
+  },
+  {
+    id: 'emergencyexit',
+    label: '紧急撤离',
+    icon: 'eject',
+    action: 'v_emergency_exit',
+    scope: 'ship',
+    level: 'risky',
+    desc: '立即离开当前座位。区别于弹射，不会把座椅弹出去。',
+    on: () => false,
+  },
+  {
+    id: 'opendoors',
+    label: '开所有门',
+    icon: 'door',
+    action: 'v_open_all_doors',
+    scope: 'ship',
+    level: 'risky',
+    desc: '打开飞船所有舱门。舱内将暴露，成员可能意外走失。',
+    on: () => false,
+  },
+  {
+    id: 'unlockdoors',
+    label: '解锁所有门',
+    icon: 'unlock',
+    action: 'v_unlock_all_doors',
+    scope: 'ship',
+    level: 'risky',
+    desc: '解除所有舱门的锁定。任何人都可以进出飞船。',
+    on: () => false,
+  },
+  {
+    id: 'unlockports',
+    label: '解锁舱口',
+    icon: 'unlock',
+    action: 'v_unlock_all_ports',
+    scope: 'ship',
+    level: 'risky',
+    desc: '解除所有舱口的锁定。停靠与对接状态可能受影响。',
+    on: () => false,
+  },
+  {
+    id: 'togglelocks',
+    label: '切换门锁',
+    icon: 'lock',
+    action: 'v_toggle_all_doorlocks',
+    scope: 'ship',
+    level: 'risky',
+    desc: '把所有舱门的锁状态取反：已锁的变未锁，未锁的变已锁。',
+    on: () => false,
+  },
+  {
+    id: 'toggleportlocks',
+    label: '切换舱口锁',
+    icon: 'lock',
+    action: 'v_toggle_all_portlocks',
+    scope: 'ship',
+    level: 'risky',
+    desc: '把所有舱口的锁状态取反：已锁的变未锁，未锁的变已锁。',
+    on: () => false,
+  },
+]
+
+/**
+ * 按钮分组：按功能归类，避免按钮排成一长条看不出主次。
+ * 组内顺序即配置里的顺序。
+ */
+export const GROUPS = [
+  { id: 'power', label: '电力', ids: ['power', 'shield', 'thrust', 'weapon'] },
+  { id: 'hull', label: '船体', ids: ['gear', 'lights', 'doors'] },
+  { id: 'nav', label: '航行', ids: ['quantum', 'ping', 'ready', 'dock', 'hail', 'mode'] },
+  { id: 'role', label: '角色', ids: ['mobiglas', 'starmap', 'visor'] },
+]
+
+/**
+ * 系统按钮区
+ *
+ * 三态严格互斥：
+ *   激活   = 白底黑字
+ *   不激活 = 白描边无底色
+ *   不可用 = 全灰
+ *
+ * 危险按钮额外用红色，并走二次确认。
+ * 点击只触发一次动作，不含任何循环或定时逻辑。
+ */
+/** 汇总渲染按钮需要的上下文，避免两个组件各算一遍 */
+function buildCtx(frame, actions) {
+  const vehicle = opt(frame, 'vehicle')
+  const actor = opt(frame, 'actor')
+  return {
+    vehicle,
+    hasShip: !!vehicle,
+    seated: opt(actor, 'state', 'locomotion') === 'ACTOR_LOCOMOTION_STATE_SEATED',
+    actionSet: new Set((actions || []).map((a) => (typeof a === 'string' ? a : a.action_name))),
+    holdableSet: new Set(
+      (actions || []).filter((a) => a && a.holdable).map((a) => (typeof a === 'string' ? a : a.action_name))
+    ),
+  }
+}
+
+/**
+ * 单个按钮。
+ * 三态严格互斥：激活＝白底黑字 / 不激活＝白描边 / 不可用＝全灰。
+ * 危险按钮额外用红色，但仍受「不可用＝灰」约束。
+ */
+function Button({ b, ctx, isDanger, onTrigger, onDanger, busy }) {
+  const known = ctx.actionSet.size === 0 || ctx.actionSet.has(b.action)
+  const ctxOk = b.scope === 'player' ? true : ctx.hasShip && ctx.seated
+  const available = known && ctxOk
+  const active = available && b.on(ctx.vehicle)
+
+  let cls = 'btn'
+  if (!available) cls += ' off'
+  else if (active) cls += ' on'
+  if (isDanger && available) cls += ' danger'
+
+  const isBusy = busy === b.action
+
+  return (
+    <button
+      type="button"
+      className={cls}
+      disabled={!available || isBusy}
+      title={
+        !known
+          ? `当前游戏版本未提供动作 ${b.action}`
+          : !ctxOk
+            ? '当前情境不可用'
+            : b.action
+      }
+      onClick={() => {
+        if (isDanger) onDanger(b)
+        else onTrigger(b.action, ctx.holdableSet.has(b.action))
+      }}
+    >
+      <Icon name={b.icon} />
+      <span className="lbl">{b.label}</span>
+    </button>
+  )
+}
+
+/** 常规系统按钮：电力 / 船体 / 航行 / 角色 */
+export default function SystemButtons({ frame, actions, onTrigger, busy }) {
+  const ctx = buildCtx(frame, actions)
+  const byId = new Map(BUTTONS.map((b) => [b.id, b]))
+
+  return (
+    <div className="btn-groups">
+      {GROUPS.map((g) => {
+        const items = g.ids.map((id) => byId.get(id)).filter(Boolean)
+        if (items.length === 0) return null
+        return (
+          <div className="btn-group" key={g.id}>
+            <div className="btn-group-h">{g.label}</div>
+            <div className="btns">
+              {items.map((b) => (
+                <Button key={b.id} b={b} ctx={ctx} onTrigger={onTrigger} busy={busy} />
+              ))}
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+/**
+ * 危险操作按钮。
+ * 单独成区放在面板底部，离常用按钮远，降低误点概率；
+ * 点击后走两步确认，确认完成才真正触发。
+ */
+export function DangerButtons({ frame, actions, dangerous, onDanger, busy }) {
+  const ctx = buildCtx(frame, actions)
+  const dangerSet = new Set(dangerous || [])
+
+  return (
+    <div className="btn-groups btn-groups-center">
+      <div className="btn-group btn-group-danger">
+        <div className="btn-group-h btn-group-h-danger">危险操作 · 需二次确认</div>
+        <div className="btns">
+          {DANGER_BUTTONS.map((b) => (
+            <Button
+              key={b.id}
+              b={b}
+              ctx={ctx}
+              isDanger={dangerSet.has(b.action)}
+              onDanger={onDanger}
+              busy={busy}
+            />
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** 飞船状态摘要，给标题栏用 */
+export function shipChips(frame) {
+  const v = opt(frame, 'vehicle')
+  const chips = []
+  if (!v) return chips
+
+  const mm = opt(v, 'state', 'master_mode')
+  if (mm && mm.mode) {
+    const spooled = mm.spooled === true
+    chips.push({
+      text: enumName('masterMode', mm.mode) + (spooled ? ' 已就绪' : ' 充能中'),
+      hollow: !spooled,
+    })
+  }
+
+  const fl = opt(v, 'state', 'flight', 'state')
+  if (fl && fl.is_landed === true) chips.push({ text: '已着陆' })
+  if (fl && fl.is_landed === false) chips.push({ text: '飞行中', hollow: true })
+
+  const q = opt(v, 'state', 'quantum_travel', 'state')
+  if (q) {
+    const label = enumName('quantum', q)
+    if (label && label !== '-') chips.push({ text: '量子 ' + label, hollow: q === 'QUANTUM_TRAVEL_STATE_OFF' })
+  }
+
+  return chips
+}

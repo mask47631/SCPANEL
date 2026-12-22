@@ -1,0 +1,97 @@
+name: Release
+
+# 推送 v* 标签时打包并创建 GitHub Release。
+# 也可手动触发（需要填标签），用于补发或重跑。
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '标签（例如 v0.1.0）'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: 构建 Windows 可执行文件
+    runs-on: windows-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: 安装 Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: 安装前端依赖
+        working-directory: web
+        run: npm ci
+
+      - name: 构建前端
+        working-directory: web
+        run: npm run build
+
+      # 前端产物要内嵌进二进制，所以必须先构建前端再构建 Go。
+      - name: 构建 exe
+        shell: bash
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          echo "构建版本: $VERSION"
+          mkdir -p dist
+          go build -ldflags="-s -w -X main.version=$VERSION" -o dist/scpanel.exe ./cmd/scpanel
+          ls -la dist/scpanel.exe
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: scpanel-windows-amd64
+          path: dist/scpanel.exe
+          if-no-files-found: error
+
+  release:
+    name: 创建 Release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 下载构建产物
+        uses: actions/download-artifact@v4
+        with:
+          name: scpanel-windows-amd64
+          path: dist
+
+      - name: 创建 Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.tag }}"
+          fi
+          # 标签已存在时不重复创建，只更新资产
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG 已存在，更新资产"
+            gh release upload "$TAG" dist/scpanel.exe --clobber
+          else
+            gh release create "$TAG" dist/scpanel.exe \
+              --title "$TAG" \
+              --generate-notes
+          fi
+          gh release view "$TAG"

@@ -1,0 +1,590 @@
+//go:build windows
+
+// Package ui 是 SCPANEL 的原生小窗口。
+//
+// 只负责三件事：展示对外 IP / 端口与访问令牌、基础设置（遥测口令）、运行日志。
+// 面板本体是网页，这里不重复实现任何遥测展示。
+package ui
+
+import (
+	"fmt"
+	"os/exec"
+	"strings"
+	"sync"
+	"time"
+	"syscall"
+	"unsafe"
+
+	"golang.org/x/sys/windows"
+
+	"scpanel/internal/update"
+)
+
+// App 是界面需要从主程序拿到的能力。
+type App interface {
+	Info() map[string]string
+	Logs() []string
+	ReloadPassphrase(string)
+	SetListen(string)
+	RequestUpdateCheck()
+}
+
+var (
+	user32   = windows.NewLazySystemDLL("user32.dll")
+	gdi32    = windows.NewLazySystemDLL("gdi32.dll")
+	kernel32 = windows.NewLazySystemDLL("kernel32.dll")
+
+	pRegisterClassEx = user32.NewProc("RegisterClassExW")
+	pCreateWindowEx  = user32.NewProc("CreateWindowExW")
+	pDefWindowProc   = user32.NewProc("DefWindowProcW")
+	pShowWindow      = user32.NewProc("ShowWindow")
+	pUpdateWindow    = user32.NewProc("UpdateWindow")
+	pGetMessage      = user32.NewProc("GetMessageW")
+	pTranslateMsg    = user32.NewProc("TranslateMessage")
+	pDispatchMsg     = user32.NewProc("DispatchMessageW")
+	pSendMessage     = user32.NewProc("SendMessageW")
+	pPostQuitMessage = user32.NewProc("PostQuitMessage")
+	pSetTimer        = user32.NewProc("SetTimer")
+	pMessageBox      = user32.NewProc("MessageBoxW")
+	pGetWindowText   = user32.NewProc("GetWindowTextW")
+	pFillRect        = user32.NewProc("FillRect")
+	pFrameRect       = user32.NewProc("FrameRect")
+	pDrawText        = user32.NewProc("DrawTextW")
+	pSetBkMode       = gdi32.NewProc("SetBkMode")
+	pSetTextColor    = gdi32.NewProc("SetTextColor")
+	pSetBkColor      = gdi32.NewProc("SetBkColor")
+	pCreateSolidBrush = gdi32.NewProc("CreateSolidBrush")
+	pCreatePen       = gdi32.NewProc("CreatePen")
+	pSelectObject    = gdi32.NewProc("SelectObject")
+	pDeleteObject    = gdi32.NewProc("DeleteObject")
+	pCreateFont      = gdi32.NewProc("CreateFontW")
+
+	pDwmSetWindowAttribute = windows.NewLazySystemDLL("dwmapi.dll").NewProc("DwmSetWindowAttribute")
+
+	pGetModuleHandle = kernel32.NewProc("GetModuleHandleW")
+	// SetWindowTheme 在 uxtheme.dll，不在 user32.dll
+	pSetWindowTheme = windows.NewLazySystemDLL("uxtheme.dll").NewProc("SetWindowTheme")
+)
+
+const (
+	wsOverlapped  = 0x00CF0000
+	wsVisible     = 0x10000000
+	wsChild       = 0x40000000
+	wsTabStop     = 0x00010000
+	wsBorder      = 0x00800000
+	wsVScroll     = 0x00200000
+	wsExClientEdge = 0x00000200
+
+	esMultiline  = 0x0004
+	esReadOnly   = 0x0800
+	esAutoVScroll = 0x0040
+	esPassword   = 0x0020
+
+	ssLeft = 0x00000000
+
+	bsPushButton = 0x00000000
+	// 自绘按钮：启用视觉样式后 BUTTON 会忽略 WM_CTLCOLORBTN，
+	// 只有自绘才能让按钮跟窗口一样是黑底白字。
+	bsOwnerDraw = 0x0000000B
+
+	odsSelected = 0x0001
+
+	dtCenter    = 0x00000001
+	dtVCenter   = 0x00000004
+	dtSingleLine = 0x00000020
+
+	transparent = 1
+
+	wmDestroy      = 0x0002
+	wmCommand      = 0x0111
+	wmTimer        = 0x0113
+	wmSetFont      = 0x0030
+	wmDrawItem     = 0x002B
+	wmCtlColorStatic = 0x0138
+	wmCtlColorEdit   = 0x0133
+	wmCtlColorBtn    = 0x0135
+
+	swShow = 5
+
+	cwUseDefault = 0x80000000
+
+	mbOK       = 0x00000000
+	mbYesNo    = 0x00000004
+	mbIconInfo = 0x00000040
+	mbIconWarn = 0x00000030
+
+	idYes = 6
+)
+
+const (
+	idInfo   = 1001
+	idPass   = 1002
+	idApply  = 1003
+	idLog    = 1004
+	idOpen   = 1005
+	idUpdate = 1006
+	idToken  = 1007
+	idLabel  = 1008
+	idDownload = 1009
+	idTimer  = 1
+)
+
+type wndClassEx struct {
+	cbSize        uint32
+	style         uint32
+	lpfnWndProc   uintptr
+	cbClsExtra    int32
+	cbWndExtra    int32
+	hInstance     uintptr
+	hIcon         uintptr
+	hCursor       uintptr
+	hbrBackground uintptr
+	lpszMenuName  *uint16
+	lpszClassName *uint16
+	hIconSm       uintptr
+}
+
+type point struct{ x, y int32 }
+
+type rect struct {
+	left, top, right, bottom int32
+}
+
+// drawItemStruct 对应 Win32 DRAWITEMSTRUCT
+type drawItemStruct struct {
+	ctlType    uint32
+	ctlID      uint32
+	itemID     uint32
+	itemAction uint32
+	itemState  uint32
+	hwndItem   uintptr
+	hdc        uintptr
+	rcItem     rect
+	itemData   uintptr
+}
+
+type msg struct {
+	hwnd    uintptr
+	message uint32
+	wParam  uintptr
+	lParam  uintptr
+	time    uint32
+	pt      point
+}
+
+var (
+	mainApp    App
+	mainHwnd   uintptr
+	ctrlInfo   uintptr
+	ctrlPass   uintptr
+	ctrlLog    uintptr
+	ctrlToken  uintptr
+	ctrlApply  uintptr
+	ctrlOpen     uintptr
+	ctrlUpdate   uintptr
+	ctrlDownload uintptr
+	ctrlLabel    uintptr
+
+	bgBrush     uintptr
+	whiteBrush  uintptr
+	// ctlColorBrush 是 WM_CTLCOLORxxx 返回的画刷；ctlColorHits 统计命中次数。
+	// 两者用于诊断「父窗口返回的画刷到底有没有被控件采用」。
+	ctlColorBrush uintptr
+	ctlColorHits  int
+	hFont       uintptr
+	hFontMono   uintptr
+
+	// 已下发到各控件的文本，避免定时刷新时重复 setText。
+	// 重复 setText 会清掉用户的选区——令牌框要靠选中才能复制。
+	lastText = map[uintptr]string{}
+
+	// 待展示的更新提示（来自后台协程，UI 线程在定时器里取）
+	updMu      sync.Mutex
+	updPending *update.Release
+	pendingURL string
+	updLabel   string
+
+	lastLogLen int
+)
+
+// NotifyUpdate 记录一个待提示的更新，由 UI 线程弹出。
+// 不能直接弹窗：调用方在后台协程里，Win32 要求 UI 操作在窗口线程。
+func NotifyUpdate(a App, rel *update.Release) {
+	updMu.Lock()
+	updPending = rel
+	updMu.Unlock()
+}
+
+func u16(s string) *uint16 { return windows.StringToUTF16Ptr(s) }
+
+// Run 创建窗口并进入消息循环，阻塞到窗口关闭。
+func Run(a App) {
+	mainApp = a
+
+	hInst, _, _ := pGetModuleHandle.Call(0)
+
+	// 纯黑背景，与面板视觉一致
+	bgBrush, _, _ = pCreateSolidBrush.Call(0x00000000)
+	whiteBrush, _, _ = pCreateSolidBrush.Call(0x00FFFFFF)
+	ctlColorBrush = bgBrush
+
+	hFont, _, _ = pCreateFont.Call(
+		0, 0, 0, 0, 400, 0, 0, 0,
+		1, 0, 0, 5, 0,
+		uintptr(unsafe.Pointer(u16("Segoe UI"))),
+	)
+	hFontMono, _, _ = pCreateFont.Call(
+		0, 0, 0, 0, 400, 0, 0, 0,
+		1, 0, 0, 5, 0,
+		uintptr(unsafe.Pointer(u16("Consolas"))),
+	)
+
+	className := u16("SCPANELMainWnd")
+	wc := wndClassEx{
+		style:         0x0003, // CS_HREDRAW | CS_VREDRAW
+		lpfnWndProc:   windows.NewCallback(wndProc),
+		hInstance:     hInst,
+		hbrBackground: bgBrush,
+		lpszClassName: className,
+	}
+	wc.cbSize = uint32(unsafe.Sizeof(wc))
+
+	if ret, _, _ := pRegisterClassEx.Call(uintptr(unsafe.Pointer(&wc))); ret == 0 {
+		return
+	}
+
+	hwnd, _, _ := pCreateWindowEx.Call(
+		0,
+		uintptr(unsafe.Pointer(className)),
+		uintptr(unsafe.Pointer(u16("SCPANEL"))),
+		wsOverlapped,
+		cwUseDefault, cwUseDefault, 780, 720,
+		0, 0, hInst, 0,
+	)
+	if hwnd == 0 {
+		return
+	}
+	mainHwnd = hwnd
+
+	// 深色标题栏，和黑色窗口保持一致
+	setDarkTitleBar(hwnd)
+
+	buildControls(hInst)
+
+	pShowWindow.Call(hwnd, swShow)
+	pUpdateWindow.Call(hwnd)
+
+	pSetTimer.Call(hwnd, idTimer, 1000, 0)
+
+	// 启动后立刻检查一次更新
+	go func() { /* 主程序已负责；这里仅占位避免误用 */ }()
+
+	var m msg
+	for {
+		ret, _, _ := pGetMessage.Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0)
+		if int32(ret) <= 0 {
+			break
+		}
+		pTranslateMsg.Call(uintptr(unsafe.Pointer(&m)))
+		pDispatchMsg.Call(uintptr(unsafe.Pointer(&m)))
+	}
+}
+
+func buildControls(hInst uintptr) {
+	mk := func(cls, text string, style uintptr, x, y, w, h int, id uintptr) uintptr {
+		hw, _, _ := pCreateWindowEx.Call(
+			0,
+			uintptr(unsafe.Pointer(u16(cls))),
+			uintptr(unsafe.Pointer(u16(text))),
+			style,
+			uintptr(x), uintptr(y), uintptr(w), uintptr(h),
+			mainHwnd,
+			id,
+			hInst, 0,
+		)
+		return hw
+	}
+
+	// 只读多行文本：对外地址、状态
+	ctrlInfo = mk("STATIC", "", wsChild|wsVisible|ssLeft, 16, 12, 732, 192, idInfo)
+	pSendMessage.Call(ctrlInfo, wmSetFont, hFontMono, 1)
+	noTheme(ctrlInfo)
+
+	// 令牌：只读但可选中复制
+	ctrlTokenLabel := mk("STATIC", "访问令牌（选中后 Ctrl+C 复制）",
+		wsChild|wsVisible|ssLeft, 16, 214, 420, 28, idLabel)
+	pSendMessage.Call(ctrlTokenLabel, wmSetFont, hFont, 1)
+	noTheme(ctrlTokenLabel)
+
+	ctrlToken = mk("EDIT", "", wsChild|wsVisible|wsTabStop|wsBorder|esReadOnly, 16, 248, 732, 30, idToken)
+	pSendMessage.Call(ctrlToken, wmSetFont, hFontMono, 1)
+	noTheme(ctrlToken)
+
+	// 口令输入
+	ctrlLabel = mk("STATIC", "遥测口令（游戏内 Options → Comms）",
+		wsChild|wsVisible|ssLeft, 16, 292, 580, 28, 0)
+	pSendMessage.Call(ctrlLabel, wmSetFont, hFont, 1)
+	noTheme(ctrlLabel)
+
+	ctrlPass = mk("EDIT", "", wsChild|wsVisible|wsTabStop|wsBorder|esPassword, 16, 326, 580, 30, idPass)
+	pSendMessage.Call(ctrlPass, wmSetFont, hFontMono, 1)
+	noTheme(ctrlPass)
+
+	ctrlApply = mk("BUTTON", "应用口令", wsChild|wsVisible|wsTabStop|bsOwnerDraw, 608, 326, 140, 30, idApply)
+
+	// 日志
+	logLabel := mk("STATIC", "运行日志", wsChild|wsVisible|ssLeft, 16, 370, 200, 28, 0)
+	pSendMessage.Call(logLabel, wmSetFont, hFont, 1)
+	noTheme(logLabel)
+
+	ctrlLog = mk("EDIT", "",
+		wsChild|wsVisible|esMultiline|esReadOnly|esAutoVScroll,
+		16, 404, 732, 186, idLog)
+	pSendMessage.Call(ctrlLog, wmSetFont, hFontMono, 1)
+	noTheme(ctrlLog)
+
+	// 底部按钮
+	ctrlOpen = mk("BUTTON", "打开面板", wsChild|wsVisible|wsTabStop|bsOwnerDraw, 16, 604, 150, 36, idOpen)
+	ctrlUpdate = mk("BUTTON", "检查更新", wsChild|wsVisible|wsTabStop|bsOwnerDraw, 178, 604, 150, 36, idUpdate)
+
+	// 有新版本时才显示；平时隐藏，不占位
+	ctrlDownload = mk("BUTTON", "打开下载页", wsChild|wsTabStop|bsOwnerDraw, 340, 604, 170, 36, idDownload)
+	showWindow(ctrlDownload, false)
+
+	refresh()
+}
+
+// noTheme 让控件退出视觉样式。
+// 启用视觉样式的控件会用自己的主题画笔，父窗口返回的 WM_CTLCOLORxxx 画刷会被忽略，
+// 结果就是黑底窗口里出现白底控件。退出视觉样式后才会走我们给的黑底白字。
+func noTheme(h uintptr) {
+	if pSetWindowTheme.Find() != nil {
+		return
+	}
+	empty, _ := windows.UTF16PtrFromString("")
+	pSetWindowTheme.Call(h, 0, uintptr(unsafe.Pointer(empty)))
+}
+
+// setDarkTitleBar 让窗口标题栏使用深色模式。
+// DWMWA_USE_IMMERSIVE_DARK_MODE 在不同 Windows 版本上取值不同，两个都试。
+func setDarkTitleBar(hwnd uintptr) {
+	for _, attr := range []uintptr{20, 19} {
+		v := uint32(1)
+		pDwmSetWindowAttribute.Call(hwnd, attr, uintptr(unsafe.Pointer(&v)), 4)
+	}
+}
+
+// drawButton 自绘按钮：黑底白边白字；按下时反色（白底黑字），
+// 与面板的「激活＝白底黑字」视觉规则一致。
+func drawButton(hwnd uintptr, dis *drawItemStruct) {
+	if dis == nil {
+		return
+	}
+
+	text := getText(dis.hwndItem)
+	pressed := dis.itemState&odsSelected != 0
+
+	// 背景
+	brush := bgBrush
+	if pressed {
+		brush, _, _ = pCreateSolidBrush.Call(0x00FFFFFF)
+		defer pDeleteObject.Call(brush)
+	}
+	pFillRect.Call(dis.hdc, uintptr(unsafe.Pointer(&dis.rcItem)), brush)
+
+	// 描边
+	pen, _, _ := pCreatePen.Call(0, 1, 0x00FFFFFF) // PS_SOLID, 1px, 白色
+	oldPen, _, _ := pSelectObject.Call(dis.hdc, pen)
+	pFrameRect.Call(dis.hdc, uintptr(unsafe.Pointer(&dis.rcItem)), pen)
+	pSelectObject.Call(dis.hdc, oldPen)
+	pDeleteObject.Call(pen)
+
+	// 文字
+	pSetBkMode.Call(dis.hdc, transparent)
+	if pressed {
+		pSetTextColor.Call(dis.hdc, 0x00000000)
+	} else {
+		pSetTextColor.Call(dis.hdc, 0x00FFFFFF)
+	}
+	oldFont, _, _ := pSelectObject.Call(dis.hdc, hFont)
+	r := dis.rcItem
+	pDrawText.Call(
+		dis.hdc,
+		uintptr(unsafe.Pointer(u16(text))),
+		uintptr(len([]rune(text))),
+		uintptr(unsafe.Pointer(&r)),
+		dtCenter|dtVCenter|dtSingleLine,
+	)
+	pSelectObject.Call(dis.hdc, oldFont)
+}
+
+func setText(h uintptr, s string) bool {
+	if lastText[h] == s {
+		// 内容没变就不重设：重设会清掉用户在只读框里的选区，
+		// 令牌框要靠选中才能 Ctrl+C 复制。
+		return false
+	}
+	lastText[h] = s
+	pSendMessage.Call(h, 0x000C, 0, uintptr(unsafe.Pointer(u16(s)))) // WM_SETTEXT
+	return true
+}
+
+func getText(h uintptr) string {
+	buf := make([]uint16, 512)
+	n, _, _ := pGetWindowText.Call(h, uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)))
+	return windows.UTF16ToString(buf[:n])
+}
+
+// refresh 刷新界面上的状态与日志。
+func refresh() {
+	if mainApp == nil || ctrlInfo == 0 {
+		return
+	}
+	start := time.Now()
+	defer func() {
+		if d := time.Since(start); d > 300*time.Millisecond {
+			fmt.Printf("[ui] refresh 耗时 %v\n", d)
+		}
+	}()
+	info := mainApp.Info()
+
+	lines := []string{
+		fmt.Sprintf("版本        v%s", info["version"]),
+		fmt.Sprintf("监听        %s", info["listen"]),
+		fmt.Sprintf("本机访问    http://127.0.0.1:%s", info["port"]),
+	}
+	if info["lan"] != "" {
+		lines = append(lines, fmt.Sprintf("局域网访问  http://%s:%s", info["lan"], info["port"]))
+	}
+	if updLabel != "" {
+		lines = append(lines, updLabel)
+	}
+	lines = append(lines,
+		fmt.Sprintf("游戏版本    %s", orDash(info["gameVersion"])),
+		fmt.Sprintf("遥测状态    %s %s", info["state"], info["detail"]),
+		fmt.Sprintf("已连接网页  %s", info["clients"]),
+	)
+	setText(ctrlInfo, strings.Join(lines, "\r\n"))
+	setText(ctrlToken, info["token"])
+
+	logs := mainApp.Logs()
+	if setText(ctrlLog, strings.Join(logs, "\r\n")) {
+		// 只有内容真的变了才滚到底，否则会打断用户翻看历史
+		pSendMessage.Call(ctrlLog, 0x00B1, 0xFFFF, 0xFFFF) // EM_SETSEL
+		pSendMessage.Call(ctrlLog, 0x00B7, 0, 0)            // EM_SCROLLCARET
+	}
+}
+
+// showWindow 显示或隐藏控件。
+func showWindow(h uintptr, show bool) {
+	if h == 0 {
+		return
+	}
+	if show {
+		pShowWindow.Call(h, 5) // SW_SHOW
+	} else {
+		pShowWindow.Call(h, 0) // SW_HIDE
+	}
+}
+
+func orDash(s string) string {
+	if strings.TrimSpace(s) == "" {
+		return "-"
+	}
+	return s
+}
+
+func messageBox(text, title string, flags uintptr) uintptr {
+	ret, _, _ := pMessageBox.Call(
+		mainHwnd,
+		uintptr(unsafe.Pointer(u16(text))),
+		uintptr(unsafe.Pointer(u16(title))),
+		flags,
+	)
+	return ret
+}
+
+func wndProc(hwnd uintptr, m uint32, wParam, lParam uintptr) uintptr {
+	switch m {
+	case wmCtlColorStatic, wmCtlColorEdit, wmCtlColorBtn:
+		// 白字黑底
+		ctlColorHits++
+		pSetTextColor.Call(wParam, 0x00FFFFFF)
+		pSetBkColor.Call(wParam, 0x00000000)
+		return ctlColorBrush
+
+	case wmDrawItem:
+		drawButton(hwnd, (*drawItemStruct)(unsafe.Pointer(lParam)))
+		return 1
+
+	case wmCommand:
+		id := wParam & 0xFFFF
+		switch id {
+		case idApply:
+			if mainApp != nil {
+				p := strings.TrimSpace(getText(ctrlPass))
+				if p != "" {
+					mainApp.ReloadPassphrase(p)
+					setText(ctrlPass, "")
+				}
+			}
+		case idOpen:
+			openPanel()
+		case idUpdate:
+			// 不能弹模态框：模态框会锁住整个窗口，表现成「未响应」。
+			// 改为异步触发，结果写日志；有新版时显示「打开下载页」按钮。
+			if mainApp != nil {
+				mainApp.RequestUpdateCheck()
+			}
+		case idDownload:
+			openURL(pendingURL)
+		}
+		return 0
+
+	case wmTimer:
+		refresh()
+		popPendingUpdate()
+		return 0
+
+	case wmDestroy:
+		pPostQuitMessage.Call(0)
+		return 0
+	}
+
+	ret, _, _ := pDefWindowProc.Call(hwnd, uintptr(m), wParam, lParam)
+	return ret
+}
+
+// popPendingUpdate 展示待提示的更新。
+// 不用 MessageBox：模态框会锁住窗口，且可能弹在别的窗口后面看不出来，
+// 用户只会看到「未响应」。改为在窗口里显示一个「打开下载页」按钮。
+func popPendingUpdate() {
+	updMu.Lock()
+	rel := updPending
+	updPending = nil
+	updMu.Unlock()
+
+	if rel == nil {
+		return
+	}
+
+	pendingURL = rel.HTMLURL
+	updLabel = fmt.Sprintf("发现新版本 %s（当前 v%s）", rel.TagName, mainApp.Info()["version"])
+	showWindow(ctrlDownload, true)
+	refresh()
+}
+
+func openPanel() {
+	if mainApp == nil {
+		return
+	}
+	info := mainApp.Info()
+	openURL("http://127.0.0.1:" + info["port"] + "/")
+}
+
+func openURL(url string) {
+	// rundll32 不会弹出控制台窗口
+	_ = exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Start()
+}
+
+var _ = syscall.Handle(0)

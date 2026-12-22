@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SCPANEL 视觉方案 v1</title>
+<style>
+:root{
+  /* 背景：纯黑 */
+  --bg:#000000;
+  /* 可用：白（允许近似色） */
+  --fg:#FFFFFF;
+  --fg-near:#EDEDED;
+  /* 不可用：灰 */
+  --dim:#666666;
+  /* 条的轨道与空格 */
+  --track:#1F1F1F;
+  --cell-off:#2A2A2A;
+  /* 语义色：仅告警灯使用 */
+  --amber:#FFB020;
+  --red:#FF3B30;
+
+  --r-btn:16px;
+  --r-cell:2px;
+  --r-bar:3px;
+
+  --font:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+  --mono:ui-monospace,"SF Mono","Cascadia Mono",Consolas,"Liberation Mono",monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:var(--bg)}
+body{
+  background:var(--bg);color:var(--fg);
+  font-family:var(--font);font-size:14px;line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+  padding:40px 32px 96px;
+}
+.wrap{max-width:1120px;margin:0 auto}
+
+/* ---------- 页头 ---------- */
+.page-head{border-bottom:1px solid var(--cell-off);padding-bottom:24px;margin-bottom:8px}
+.page-head h1{font-size:22px;font-weight:500;letter-spacing:.02em}
+.page-head .sub{color:var(--dim);font-size:13px;margin-top:8px}
+.page-head .meta{color:var(--dim);font-size:12px;margin-top:4px;font-family:var(--mono)}
+
+/* ---------- 章节 ---------- */
+section{margin-top:56px}
+.sec-no{font-family:var(--mono);font-size:12px;color:var(--dim);letter-spacing:.08em}
+.sec-title{font-size:17px;font-weight:500;margin-top:4px}
+.sec-desc{color:var(--dim);font-size:13px;margin-top:8px;max-width:820px}
+.spec{margin-top:24px}
+
+/* ---------- 色彩 ---------- */
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.sw{border:1px solid var(--cell-off);border-radius:12px;padding:14px}
+.sw-chip{height:56px;border-radius:8px;border:1px solid var(--cell-off)}
+.sw-name{margin-top:12px;font-size:13px}
+.sw-hex{margin-top:2px;font-family:var(--mono);font-size:12px;color:var(--dim)}
+.sw-use{margin-top:6px;font-size:12px;color:var(--dim);line-height:1.5}
+
+/* ---------- 按钮 ---------- */
+.btn{
+  appearance:none;
+  display:inline-flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:9px;
+  width:96px;height:96px;
+  border:1.5px solid var(--fg);
+  border-radius:var(--r-btn);
+  background:transparent;
+  color:var(--fg);
+  font-family:var(--font);font-size:12px;line-height:1.2;
+  cursor:pointer;
+  transition:background-color .12s,color .12s,border-color .12s;
+}
+.btn svg{width:30px;height:30px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.btn .lbl{letter-spacing:.02em}
+
+/* 激活：有底色 */
+.btn.on{background:var(--fg);color:#000000;border-color:var(--fg)}
+/* 不激活：无底色（默认态） */
+/* 不可用：灰 */
+.btn.off{border-color:var(--dim);color:var(--dim);cursor:not-allowed}
+
+.btn:focus-visible{outline:2px solid var(--fg);outline-offset:3px}
+.btn.on:focus-visible{outline-color:var(--fg)}
+
+.btn-row{display:flex;flex-wrap:wrap;gap:14px}
+.btn-sm{width:76px;height:76px;border-radius:13px;gap:7px}
+.btn-sm svg{width:24px;height:24px}
+.btn-sm .lbl{font-size:11px}
+
+/* 状态矩阵 */
+.matrix{border:1px solid var(--cell-off);border-radius:12px;overflow:hidden}
+.matrix-row{display:grid;grid-template-columns:150px 1fr 1fr 1fr;border-bottom:1px solid var(--cell-off)}
+.matrix-row:last-child{border-bottom:none}
+.matrix-row.head{background:#0A0A0A}
+.matrix-cell{padding:18px 16px;display:flex;align-items:center;justify-content:center;min-height:132px}
+.matrix-cell.name{
+  justify-content:flex-start;align-items:flex-start;flex-direction:column;gap:4px;
+  border-right:1px solid var(--cell-off);
+}
+.matrix-cell.name b{font-weight:500;font-size:13px}
+.matrix-cell.name span{color:var(--dim);font-size:12px;line-height:1.5}
+.matrix-row.head .matrix-cell{color:var(--dim);font-size:12px;min-height:auto;padding:12px 16px;letter-spacing:.04em}
+
+/* ---------- 分段条 ---------- */
+/* 格宽固定，格数按指标定 → 条的长度不同，但「一格」始终是同一个视觉单位 */
+.seg{display:flex;gap:2px;height:14px}
+.seg i{flex:none;width:6px;background:var(--cell-off);border-radius:var(--r-cell)}
+.seg i.on{background:var(--fg)}
+.seg-wrap{display:grid;grid-template-columns:96px 1fr 68px;align-items:center;gap:14px}
+.cfg{width:100%;border-collapse:collapse;font-size:13px;max-width:860px;margin-top:22px}
+.cfg th,.cfg td{text-align:left;padding:11px 14px;border-bottom:1px solid var(--cell-off)}
+.cfg th{color:var(--dim);font-weight:400;font-size:12px;letter-spacing:.06em}
+.cfg td:nth-child(2),.cfg td:nth-child(3){font-family:var(--mono);font-variant-numeric:tabular-nums}
+.cfg tbody tr:last-child td{border-bottom:none}
+.q-badge{
+  display:inline-block;border:1px solid var(--fg);border-radius:6px;
+  padding:1px 8px;font-size:11px;font-weight:400;margin-left:10px;vertical-align:2px;
+}
+.seg-wrap .k{font-size:13px}
+.seg-wrap .v{font-family:var(--mono);font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
+.seg-wrap .v.na{color:var(--dim)}
+.seg-block{display:grid;gap:12px;max-width:560px}
+
+/* ---------- 连续条 ---------- */
+.bar{height:14px;background:var(--track);border-radius:var(--r-bar);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--fg);border-radius:var(--r-bar)}
+.bar-wrap{display:grid;grid-template-columns:96px 1fr 68px;align-items:center;gap:14px}
+.bar-wrap .k{font-size:13px}
+.bar-wrap .v{font-family:var(--mono);font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
+.bar-block{display:grid;gap:12px;max-width:560px}
+
+/* ---------- 告警灯 ---------- */
+.ann{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;max-width:560px}
+.lamp{
+  height:34px;border-radius:7px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:12px;letter-spacing:.04em;
+  border:1.5px solid var(--cell-off);color:var(--dim);
+}
+.lamp.nominal{background:var(--fg);border-color:var(--fg);color:#000000}
+.lamp.minor{border-color:var(--amber);color:var(--amber)}
+.lamp.major{background:var(--red);border-color:var(--red);color:#000000}
+.lamp.minor.blink,.lamp.major.blink{animation:blink .9s steps(2,start) infinite}
+@keyframes blink{to{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.lamp.blink{animation:none}}
+
+/* ---------- 面板示例 ---------- */
+.panel{border:1px solid var(--cell-off);border-radius:16px;padding:24px}
+.panel-head{display:flex;flex-wrap:wrap;gap:20px 40px;align-items:flex-end;padding-bottom:20px;border-bottom:1px solid var(--cell-off)}
+.ship-name{font-size:20px;font-weight:500;line-height:1.3}
+.ship-name .en{display:block;font-size:13px;color:var(--dim);font-weight:400;margin-top:2px}
+.ship-meta{color:var(--dim);font-size:12px;margin-top:6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
+.chip{border:1.5px solid var(--fg);border-radius:999px;padding:5px 13px;font-size:12px;letter-spacing:.02em}
+.chip.hollow{border-color:var(--cell-off);color:var(--dim)}
+
+.pblock{margin-top:24px}
+.pblock-h{
+  font-size:11px;letter-spacing:.14em;color:var(--dim);
+  margin-bottom:14px;
+}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:32px}
+@media (max-width:860px){.grid-2{grid-template-columns:1fr}}
+
+.wpn{display:grid;gap:8px}
+.wpn-row{
+  display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;
+  border:1px solid var(--cell-off);border-radius:10px;padding:10px 14px;
+}
+.wpn-name{font-size:13px}
+.wpn-raw{font-family:var(--mono);font-size:11px;color:var(--dim);margin-top:2px;word-break:break-all}
+.tag{border:1px solid var(--cell-off);border-radius:6px;padding:3px 9px;font-size:11px;color:var(--dim);white-space:nowrap}
+.tag.on{border-color:var(--fg);color:var(--fg)}
+
+.kv{display:grid;grid-template-columns:auto 1fr;gap:8px 20px;font-size:13px}
+.kv dt{color:var(--dim)}
+.kv dd{font-family:var(--mono);font-variant-numeric:tabular-nums;text-align:right}
+
+.crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px}
+.crumbs .sep{color:var(--dim)}
+.crumbs .jur{border:1px solid var(--cell-off);border-radius:6px;padding:2px 9px;font-size:12px;color:var(--dim);margin-left:6px}
+
+/* ---------- 待确认 ---------- */
+.qs{border:1px solid var(--cell-off);border-radius:12px;overflow:hidden}
+.q{display:grid;grid-template-columns:44px 1fr;gap:16px;padding:18px 20px;border-bottom:1px solid var(--cell-off)}
+.q:last-child{border-bottom:none}
+.q-no{font-family:var(--mono);color:var(--dim);font-size:13px}
+.q-t{font-size:14px;font-weight:500}
+.q-d{color:var(--dim);font-size:13px;margin-top:6px;line-height:1.6}
+.q-a{margin-top:8px;font-size:13px;line-height:1.6}
+.q-a b{font-weight:500}
+
+.note{
+  border-left:2px solid var(--fg);padding:2px 0 2px 16px;
+  color:var(--dim);font-size:13px;line-height:1.7;margin-top:20px;max-width:820px;
+}
+.note b{color:var(--fg);font-weight:500}
+code{font-family:var(--mono);font-size:12px;color:var(--fg-near)}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 2v10"/><path d="M17.66 6.34a8 8 0 1 1-11.32 0"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2.5l7.5 2.8v5.9c0 4.6-3.2 8.3-7.5 9.3-4.3-1-7.5-4.7-7.5-9.3V5.3z"/></symbol>
+  <symbol id="i-thrust" viewBox="0 0 24 24"><path d="M12 2c2 3 3 5.5 3 8.5 0 2-1 3.5-3 3.5s-3-1.5-3-3.5C9 7.5 10 5 12 2z"/><path d="M9 17v3h6v-3"/><path d="M12 14v3"/></symbol>
+  <symbol id="i-weapon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></symbol>
+  <symbol id="i-light" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M8 11h8"/><path d="M8 11v5M16 11v5"/><circle cx="8" cy="18.5" r="2.5"/><circle cx="16" cy="18.5" r="2.5"/></symbol>
+  <symbol id="i-door" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="1"/><circle cx="14.5" cy="12" r="1"/></symbol>
+  <symbol id="i-quantum" viewBox="0 0 24 24"><path d="M12 2l2.2 6.3L21 10l-6.3 2.2L12 19l-2.2-6.8L3.5 10l6.3-1.7z"/></symbol>
+  <symbol id="i-ping" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M12 6.5A5.5 5.5 0 0 1 17.5 12M12 2a10 10 0 0 1 10 10"/><path d="M12 17.5A5.5 5.5 0 0 1 6.5 12M12 22A10 10 0 0 1 2 12"/></symbol>
+  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 8V4h4M21 8V4h-4M3 16v4h4M21 16v4h-4"/><path d="M4 12h16"/></symbol>
+  <symbol id="i-mine" viewBox="0 0 24 24"><path d="M4 20l9-9"/><path d="M13 4l7 7-3 3-7-7z"/><path d="M11 9l4 4"/></symbol>
+  <symbol id="i-salvage" viewBox="0 0 24 24"><path d="M12 2v5"/><path d="M8 7h8"/><path d="M12 7v7"/><path d="M7 14a5 5 0 0 0 10 0"/></symbol>
+  <symbol id="i-ready" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M7.5 12.5l3 3 6-6.5"/></symbol>
+  <symbol id="i-mobiglas" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M10 18h4"/><path d="M7 7h10"/></symbol>
+  <symbol id="i-starmap" viewBox="0 0 24 24"><path d="M3 20l6-8 4 5 3-3 5 6z"/><circle cx="17" cy="6" r="2"/></symbol>
+  <symbol id="i-cool" viewBox="0 0 24 24"><path d="M12 2v20M3.3 7l17.4 10M20.7 7L3.3 17"/></symbol>
+  <symbol id="i-life" viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-7.5-10A4.2 4.2 0 0 1 12 8.6 4.2 4.2 0 0 1 19.5 11c0 5.4-7.5 10-7.5 10z"/></symbol>
+  <symbol id="i-sensor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M6.3 6.3a8 8 0 0 0 0 11.4M17.7 6.3a8 8 0 0 1 0 11.4M3.5 3.5a12 12 0 0 0 0 17M20.5 3.5a12 12 0 0 1 0 17"/></symbol>
+  <symbol id="i-eject" viewBox="0 0 24 24"><path d="M12 3v8M8.5 7.5L12 11l3.5-3.5"/><path d="M6 14h12v6H6z"/></symbol>
+  <symbol id="i-boom" viewBox="0 0 24 24"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4.5"/><circle cx="12" cy="17" r=".7" fill="currentColor"/></symbol>
+</svg>
+
+<div class="wrap">
+
+  <header class="page-head">
+    <h1>SCPANEL 视觉方案 v1</h1>
+    <div class="sub">纯黑背景 · 无渐变 · 圆角方形按钮 · 分段条与连续条分工</div>
+    <div class="meta">示例数据取自起源 M80 实测遥测（Alpha 5.0.205.33738）</div>
+  </header>
+
+  <!-- 01 -->
+  <section>
+    <div class="sec-no">01</div>
+    <div class="sec-title">设计原则</div>
+    <div class="sec-desc">
+      驾驶舱面板的核心是「一眼可读」。所有元素服从三条规则：
+      <b style="color:var(--fg);font-weight:500">状态用填充表达</b>（有底色＝已启用/正常），
+      <b style="color:var(--fg);font-weight:500">数值用条表达</b>（可调的分格，不可调的连续），
+      <b style="color:var(--fg);font-weight:500">颜色只用于异常</b>（其余全靠黑白灰）。
+    </div>
+    <div class="note">
+      <b>为什么不用渐变：</b>渐变在低亮度环境下会引入额外的视觉噪声，也让「有底色 / 无底色」这个状态判断变得模糊。
+      全平涂色块让激活态与未激活态的区分只取决于「有没有底色」这一个变量。
+    </div>
+  </section>
+
+  <!-- 02 -->
+  <section>
+    <div class="sec-no">02</div>
+    <div class="sec-title">色彩</div>
+    <div class="sec-desc">四个基础色 + 两个语义色。语义色只出现在告警灯，不参与按钮与条。</div>
+    <div class="spec swatches">
+      <div class="sw">
+        <div class="sw-chip" style="background:#000000"></div>
+        <div class="sw-name">纯黑</div><div class="sw-hex">#000000</div>
+        <div class="sw-use">全局背景</div>
+      </div>
+      <div class="sw">
+        <div class="sw-chip" style="background:#FFFFFF"></div>
+        <div class="sw-name">白</div><div class="sw-hex">#FFFFFF</div>
+        <div class="sw-use">可用态描边与文字、激活态底色、条内填充</div>
+      </div>
+      <div class="sw">
+        <div class="sw-chip" style="background:#EDEDED"></div>
+        <div class="sw-name">近白</div><div class="sw-hex">#EDEDED</div>
+        <div class="sw-use">白字的替代色，长时间注视更柔和</div>
+      </div>
+      <div class="sw">
+        <div class="sw-chip" style="background:#666666"></div>
+        <div class="sw-name">灰</div><div class="sw-hex">#666666</div>
+        <div class="sw-use">不可用态、次要说明文字</div>
+      </div>
+      <div class="sw">
+        <div class="sw-chip" style="background:#2A2A2A"></div>
+        <div class="sw-name">深灰</div><div class="sw-hex">#2A2A2A</div>
+        <div class="sw-use">分段条空格、分隔线、卡片描边</div>
+      </div>
+      <div class="sw">
+        <div class="sw-chip" style="background:#FFB020"></div>
+        <div class="sw-name">琥珀</div><div class="sw-hex">#FFB020</div>
+        <div class="sw-use">仅告警灯 MINOR 态</div>
+      </div>
+      <div class="sw">
+        <div class="sw-chip" style="background:#FF3B30"></div>
+        <div class="sw-name">红</div><div class="sw-hex">#FF3B30</div>
+        <div class="sw-use">仅告警灯 MAJOR 态</div>
+      </div>
+    </div>
+    <div class="note">
+      <b>待你确认：</b>你只规定了按钮三态。告警灯有 NOMINAL / OFF / MINOR / MAJOR 四档，
+      纯黑白无法区分「轻微」和「严重」，所以我引入了琥珀与红两个语义色，且严格限制只在告警灯使用。
+      如果你要求绝对黑白，MINOR / MAJOR 可以退化为「闪烁 / 常亮」来区分。
+    </div>
+  </section>
+
+  <!-- 03 -->
+  <section>
+    <div class="sec-no">03</div>
+    <div class="sec-title">按钮</div>
+    <div class="sec-desc">
+      圆角方形 · 图标在上 · 文字在下。三态严格互斥：<b style="color:var(--fg);font-weight:500">激活＝白底黑字</b>，
+      <b style="color:var(--fg);font-weight:500">不激活＝白描边无底色</b>，
+      <b style="color:var(--fg);font-weight:500">不可用＝全灰</b>。
+    </div>
+
+    <div class="spec matrix">
+      <div class="matrix-row head">
+        <div class="matrix-cell">状态</div>
+        <div class="matrix-cell">激活</div>
+        <div class="matrix-cell">不激活</div>
+        <div class="matrix-cell">不可用</div>
+      </div>
+      <div class="matrix-row">
+        <div class="matrix-cell name"><b>规则</b><span>描边 / 底色 / 文字</span></div>
+        <div class="matrix-cell" style="color:var(--dim);font-size:12px">白描边<br>白底<br>黑字</div>
+        <div class="matrix-cell" style="color:var(--dim);font-size:12px">白描边<br>无底<br>白字</div>
+        <div class="matrix-cell" style="color:var(--dim);font-size:12px">灰描边<br>无底<br>灰字</div>
+      </div>
+      <div class="matrix-row">
+        <div class="matrix-cell name"><b>电源总闸</b><span>v_power_toggle</span></div>
+        <div class="matrix-cell"><button class="btn on"><svg><use href="#i-power"/></svg><span class="lbl">电源</span></button></div>
+        <div class="matrix-cell"><button class="btn"><svg><use href="#i-power"/></svg><span class="lbl">电源</span></button></div>
+        <div class="matrix-cell"><button class="btn off" disabled><svg><use href="#i-power"/></svg><span class="lbl">电源</span></button></div>
+      </div>
+      <div class="matrix-row">
+        <div class="matrix-cell name"><b>护盾</b><span>v_power_toggle_shields</span></div>
+        <div class="matrix-cell"><button class="btn on"><svg><use href="#i-shield"/></svg><span class="lbl">护盾</span></button></div>
+        <div class="matrix-cell"><button class="btn"><svg><use href="#i-shield"/></svg><span class="lbl">护盾</span></button></div>
+        <div class="matrix-cell"><button class="btn off" disabled><svg><use href="#i-shield"/></svg><span class="lbl">护盾</span></button></div>
+      </div>
+      <div class="matrix-row">
+        <div class="matrix-cell name"><b>黑名单动作</b><span>v_self_destruct / v_eject<br>exe 侧拉黑，永不可点</span></div>
+        <div class="matrix-cell" style="color:var(--dim);font-size:12px">—</div>
+        <div class="matrix-cell" style="color:var(--dim);font-size:12px">—</div>
+        <div class="matrix-cell"><button class="btn off" disabled><svg><use href="#i-boom"/></svg><span class="lbl">自毁</span></button></div>
+      </div>
+    </div>
+
+    <div class="spec">
+      <div class="pblock-h">尺寸</div>
+      <div class="btn-row">
+        <button class="btn on"><svg><use href="#i-power"/></svg><span class="lbl">电源</span></button>
+        <button class="btn"><svg><use href="#i-shield"/></svg><span class="lbl">护盾</span></button>
+        <button class="btn btn-sm on"><svg><use href="#i-cool"/></svg><span class="lbl">冷却</span></button>
+        <button class="btn btn-sm"><svg><use href="#i-thrust"/></svg><span class="lbl">推进</span></button>
+        <button class="btn btn-sm off" disabled><svg><use href="#i-eject"/></svg><span class="lbl">弹射</span></button>
+      </div>
+      <div class="note">
+        标准 96×96，圆角 16px，图标 30px，文字 12px。紧凑 76×76，圆角 13px，图标 24px，文字 11px。
+        文字最多两字，超出用紧凑尺寸或缩写。
+      </div>
+    </div>
+  </section>
+
+  <!-- 04 -->
+  <section>
+    <div class="sec-no">04</div>
+    <div class="sec-title">分段条 · 可调量</div>
+    <div class="sec-desc">
+      玩家能主动改变或补充的量：燃料、推进储备、护盾。
+      <b style="color:var(--fg);font-weight:500">格宽固定，格数按指标定</b>——所以各条长度不同，
+      但「一格」在全页面始终是同一个视觉单位。
+    </div>
+    <div class="spec seg-block">
+      <div class="seg-wrap">
+        <span class="k">护盾</span>
+        <div class="seg" data-cells="40" data-on="0"></div>
+        <span class="v">0%</span>
+      </div>
+      <div class="seg-wrap">
+        <span class="k">氢燃料</span>
+        <div class="seg" data-cells="24" data-on="0" data-na="1"></div>
+        <span class="v na">-</span>
+      </div>
+      <div class="seg-wrap">
+        <span class="k">量子燃料</span>
+        <div class="seg" data-cells="12" data-on="0" data-na="1"></div>
+        <span class="v na">-</span>
+      </div>
+      <div class="seg-wrap">
+        <span class="k">推进储备</span>
+        <div class="seg" data-cells="10" data-on="10"></div>
+        <span class="v">100%</span>
+      </div>
+      <div class="seg-wrap">
+        <span class="k">演示 17/40</span>
+        <div class="seg" data-cells="40" data-on="17"></div>
+        <span class="v">43%</span>
+      </div>
+      <div class="seg-wrap">
+        <span class="k">演示 5/12</span>
+        <div class="seg" data-cells="12" data-on="5"></div>
+        <span class="v">42%</span>
+      </div>
+    </div>
+
+    <table class="cfg">
+      <thead>
+        <tr><th>指标</th><th>格数</th><th>每格</th><th>依据</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>护盾</td><td>40</td><td>2.5%</td><td>战斗中需要精细判断剩余量</td></tr>
+        <tr><td>氢燃料</td><td>24</td><td>约 4%</td><td>巡航时关注趋势，中等粒度</td></tr>
+        <tr><td>量子燃料</td><td>12</td><td>约 8%</td><td>关注「还够几次跳跃」，粗粒度</td></tr>
+        <tr><td>推进储备</td><td>10</td><td>10%</td><td>短时消耗，一眼够用</td></tr>
+      </tbody>
+    </table>
+
+    <div class="note">
+      <b>无数据态：</b>未启动电源时 <code>hydrogen_fuel</code> / <code>quantum_fuel</code> 整键缺失（proto3 零值不发送）。
+      这时不能显示 0%，否则会被误读成「没油了」。所以用全空格 + 灰字 <code>-</code>，与真实的 0% 区分开。
+    </div>
+  </section>
+
+  <!-- 05 -->
+  <section>
+    <div class="sec-no">05</div>
+    <div class="sec-title">连续条 · 不可调量</div>
+    <div class="sec-desc">
+      玩家无法直接调节、只能被动承受的量：船体血量、生命体征。
+      这些值连续变化，分格会引入虚假的量化感，所以用连续填充。
+    </div>
+    <div class="spec bar-block">
+      <div class="bar-wrap">
+        <span class="k">船体</span>
+        <div class="bar"><i data-w="1"></i></div>
+        <span class="v">100%</span>
+      </div>
+      <div class="bar-wrap">
+        <span class="k">生命</span>
+        <div class="bar"><i data-w="1"></i></div>
+        <span class="v">100</span>
+      </div>
+      <div class="bar-wrap">
+        <span class="k">氧气</span>
+        <div class="bar"><i data-w="1"></i></div>
+        <span class="v">100%</span>
+      </div>
+      <div class="bar-wrap">
+        <span class="k">饱食</span>
+        <div class="bar"><i data-w="1"></i></div>
+        <span class="v">100%</span>
+      </div>
+      <div class="bar-wrap">
+        <span class="k">口渴</span>
+        <div class="bar"><i data-w="1"></i></div>
+        <span class="v">100%</span>
+      </div>
+      <div class="bar-wrap">
+        <span class="k">演示 42%</span>
+        <div class="bar"><i data-w="0.42"></i></div>
+        <span class="v">42%</span>
+      </div>
+    </div>
+    <div class="note">
+      <b>体温不做条：</b><code>body_temperature</code> 是摄氏度（36.5），它的 <code>max=100</code> 没有意义，
+      当进度条渲染会误导。体温用纯数字展示。
+    </div>
+  </section>
+
+  <!-- 06 -->
+  <section>
+    <div class="sec-no">06</div>
+    <div class="sec-title">告警灯</div>
+    <div class="sec-desc">
+      沿用按钮的「填充＝正常」逻辑。NOMINAL 白底、OFF 暗描边、MINOR 琥珀描边、MAJOR 红底。
+      下面是你 M80 未启动电源时的真实状态。
+    </div>
+    <div class="spec ann">
+      <div class="lamp nominal">电力</div>
+      <div class="lamp">武器</div>
+      <div class="lamp">推进</div>
+      <div class="lamp">护盾</div>
+      <div class="lamp">冷却</div>
+      <div class="lamp">量子</div>
+      <div class="lamp">雷达</div>
+      <div class="lamp nominal">近距</div>
+      <div class="lamp nominal">受击</div>
+      <div class="lamp nominal">导弹</div>
+    </div>
+    <div class="note">
+      未启动电源时只有 <b>电力 / 近距 / 受击 / 导弹</b> 四项为 NOMINAL，其余七项为 OFF。
+      灰描边的 OFF 与白底的 NOMINAL 区分明显，一眼能看出哪些系统没开。
+    </div>
+    <div class="spec ann" style="margin-top:20px">
+      <div class="lamp nominal">电力</div>
+      <div class="lamp minor blink">武器</div>
+      <div class="lamp nominal">推进</div>
+      <div class="lamp major">护盾</div>
+      <div class="lamp nominal">冷却</div>
+      <div class="lamp minor">量子</div>
+      <div class="lamp nominal">雷达</div>
+      <div class="lamp nominal">近距</div>
+      <div class="lamp major blink">受击</div>
+      <div class="lamp nominal">导弹</div>
+    </div>
+    <div class="note">
+      异常态演示：MINOR 琥珀描边（可带闪烁）、MAJOR 红底（可带闪烁）。
+      闪烁只用透明度硬切，不做淡入淡出，避免被读成渐变。
+    </div>
+  </section>
+
+  <!-- 07 -->
+  <section>
+    <div class="sec-no">07</div>
+    <div class="sec-title">面板示例 · 起源 M80</div>
+    <div class="sec-desc">用实测遥测数据拼出的完整面板，看整体密度与呼吸感。</div>
+
+    <div class="spec panel">
+      <div class="panel-head">
+        <div>
+          <div class="ship-name">起源 M80<span class="en">Origin M80</span></div>
+          <div class="ship-meta">起源跃动 · ORIG_m80 · 飞船</div>
+        </div>
+        <div class="chips">
+          <span class="chip">SCM 已就绪</span>
+          <span class="chip">已着陆</span>
+          <span class="chip hollow">量子 OFF</span>
+        </div>
+      </div>
+
+      <div class="pblock">
+        <div class="pblock-h">告警</div>
+        <div class="ann">
+          <div class="lamp nominal">电力</div>
+          <div class="lamp">武器</div>
+          <div class="lamp">推进</div>
+          <div class="lamp">护盾</div>
+          <div class="lamp">冷却</div>
+          <div class="lamp">量子</div>
+          <div class="lamp">雷达</div>
+          <div class="lamp nominal">近距</div>
+          <div class="lamp nominal">受击</div>
+          <div class="lamp nominal">导弹</div>
+        </div>
+      </div>
+
+      <div class="pblock">
+        <div class="pblock-h">系统</div>
+        <div class="btn-row">
+          <button class="btn on"><svg><use href="#i-power"/></svg><span class="lbl">电源</span></button>
+          <button class="btn on"><svg><use href="#i-cool"/></svg><span class="lbl">冷却</span></button>
+          <button class="btn on"><svg><use href="#i-life"/></svg><span class="lbl">维生</span></button>
+          <button class="btn"><svg><use href="#i-thrust"/></svg><span class="lbl">推进</span></button>
+          <button class="btn"><svg><use href="#i-weapon"/></svg><span class="lbl">武器</span></button>
+          <button class="btn"><svg><use href="#i-shield"/></svg><span class="lbl">护盾</span></button>
+          <button class="btn"><svg><use href="#i-sensor"/></svg><span class="lbl">传感</span></button>
+          <button class="btn on"><svg><use href="#i-gear"/></svg><span class="lbl">起落架</span></button>
+          <button class="btn on"><svg><use href="#i-door"/></svg><span class="lbl">舱门</span></button>
+          <button class="btn"><svg><use href="#i-light"/></svg><span class="lbl">灯光</span></button>
+          <button class="btn"><svg><use href="#i-quantum"/></svg><span class="lbl">量子</span></button>
+          <button class="btn"><svg><use href="#i-ping"/></svg><span class="lbl">扫描</span></button>
+        </div>
+      </div>
+
+      <div class="pblock grid-2">
+        <div>
+          <div class="pblock-h">可调量</div>
+          <div class="seg-block" style="max-width:none">
+            <div class="seg-wrap">
+              <span class="k">护盾</span>
+              <div class="seg" data-cells="40" data-on="0"></div>
+              <span class="v">0%</span>
+            </div>
+            <div class="seg-wrap">
+              <span class="k">氢燃料</span>
+              <div class="seg" data-cells="24" data-on="0" data-na="1"></div>
+              <span class="v na">-</span>
+            </div>
+            <div class="seg-wrap">
+              <span class="k">量子燃料</span>
+              <div class="seg" data-cells="12" data-on="0" data-na="1"></div>
+              <span class="v na">-</span>
+            </div>
+            <div class="seg-wrap">
+              <span class="k">推进储备</span>
+              <div class="seg" data-cells="10" data-on="10"></div>
+              <span class="v">100%</span>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="pblock-h">不可调量</div>
+          <div class="bar-block" style="max-width:none">
+            <div class="bar-wrap">
+              <span class="k">船体</span>
+              <div class="bar"><i data-w="1"></i></div>
+              <span class="v">100%</span>
+            </div>
+            <div class="bar-wrap">
+              <span class="k">生命</span>
+              <div class="bar"><i data-w="1"></i></div>
+              <span class="v">100</span>
+            </div>
+            <div class="bar-wrap">
+              <span class="k">氧气</span>
+              <div class="bar"><i data-w="1"></i></div>
+              <span class="v">100%</span>
+            </div>
+            <div class="bar-wrap">
+              <span class="k">饱食</span>
+              <div class="bar"><i data-w="1"></i></div>
+              <span class="v">100%</span>
+            </div>
+            <div class="bar-wrap">
+              <span class="k">口渴</span>
+              <div class="bar"><i data-w="1"></i></div>
+              <span class="v">100%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pblock grid-2">
+        <div>
+          <div class="pblock-h">武器 · 4 门 · 未通电</div>
+          <div class="wpn">
+            <div class="wpn-row">
+              <div>
+                <div class="wpn-name">Behring 激光炮 S4</div>
+                <div class="wpn-raw">BEHR_LaserCannon_S4_1013473913454</div>
+              </div>
+              <span class="tag on">在预设</span>
+              <span class="tag">断电</span>
+            </div>
+            <div class="wpn-row">
+              <div>
+                <div class="wpn-name">Behring 激光炮 S4</div>
+                <div class="wpn-raw">BEHR_LaserCannon_S4_1013473913457</div>
+              </div>
+              <span class="tag on">在预设</span>
+              <span class="tag">断电</span>
+            </div>
+            <div class="wpn-row">
+              <div>
+                <div class="wpn-name">Esperia 弹道炮 S5</div>
+                <div class="wpn-raw">ESPR_BallisticCannon_S5_1013473913360</div>
+              </div>
+              <span class="tag on">在预设</span>
+              <span class="tag">断电</span>
+            </div>
+            <div class="wpn-row">
+              <div>
+                <div class="wpn-name">Esperia 弹道炮 S5</div>
+                <div class="wpn-raw">ESPR_BallisticCannon_S5_1013473913416</div>
+              </div>
+              <span class="tag on">在预设</span>
+              <span class="tag">断电</span>
+            </div>
+          </div>
+          <div class="note" style="margin-top:14px">
+            遥测给的 <code>name</code> 是带实例后缀的内部类名，不是显示名。
+            主行显示可读名，副行保留原始类名便于核对。
+          </div>
+        </div>
+        <div>
+          <div class="pblock-h">飞行与环境</div>
+          <dl class="kv">
+            <dt>速度</dt><dd>0 m/s</dd>
+            <dt>雷达高度</dt><dd>3.6 m</dd>
+            <dt>垂直速度</dt><dd>0 m/s</dd>
+            <dt>大气密度</dt><dd>1.20 kg/m³</dd>
+            <dt>航向</dt><dd>0°</dd>
+            <dt>外部温度</dt><dd>21.0 °C</dd>
+            <dt>可呼吸</dt><dd>是</dd>
+            <dt>体温</dt><dd>36.5 °C</dd>
+            <dt>心率</dt><dd>61 bpm</dd>
+            <dt>重力</dt><dd>1.00 G</dd>
+            <dt>诱饵 / 干扰弹</dt><dd>48 / 5</dd>
+          </dl>
+          <div class="pblock-h" style="margin-top:24px">位置</div>
+          <div class="crumbs">
+            <span>尼克斯星系</span><span class="sep">/</span>
+            <span>尼克斯</span><span class="sep">/</span>
+            <span>列夫斯基 (Levski)</span>
+            <span class="jur">无政府</span>
+          </div>
+          <div class="pblock-h" style="margin-top:24px">账户</div>
+          <dl class="kv">
+            <dt>玩家</dt><dd>FishSalted</dd>
+            <dt>余额</dt><dd>12,121,182 aUEC</dd>
+            <dt>犯罪等级</dt><dd>0</dd>
+            <dt>座位</dt><dd>驾驶 · 战斗模式</dd>
+          </dl>
+        </div>
+      </div>
+
+      <div class="pblock">
+        <div class="pblock-h">性能</div>
+        <dl class="kv" style="grid-template-columns:repeat(4,auto 1fr);gap:8px 16px">
+          <dt>FPS</dt><dd>61.8</dd>
+          <dt>帧时间</dt><dd>16.2 ms</dd>
+          <dt>主线程</dt><dd>14.1 ms</dd>
+          <dt>渲染线程</dt><dd>3.6 ms</dd>
+          <dt>GPU</dt><dd>10.1 ms</dd>
+          <dt>显存</dt><dd>4520 / 7189 MB</dd>
+          <dt>延迟</dt><dd>171 ms</dd>
+          <dt>服务器 FPS</dt><dd>28.0</dd>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <!-- 08 -->
+  <section>
+    <div class="sec-no">08</div>
+    <div class="sec-title">待确认</div>
+    <div class="sec-desc">下面几项我按最保守的方式先定了，需要你拍板。</div>
+    <div class="spec qs">
+      <div class="q">
+        <div class="q-no">01</div>
+        <div>
+          <div class="q-t">激活态是「白底黑字」还是别的底色？</div>
+          <div class="q-d">你说「激活时有底色」但没指定颜色。我选了白底黑字（反色），因为它和「可用＝白」是同一个色，状态判断只靠「有没有底色」一个变量。</div>
+          <div class="q-a"><b>当前：</b>白底 + 黑字 + 白描边。备选是灰底白字（更柔和），但会和「不可用＝灰」混淆。</div>
+        </div>
+      </div>
+      <div class="q">
+        <div class="q-no">02</div>
+        <div>
+          <div class="q-t">告警灯的琥珀 / 红能不能用？</div>
+          <div class="q-d">你只规定了按钮三态。告警灯有 NOMINAL / OFF / MINOR / MAJOR 四档，纯黑白分不出「轻微」和「严重」。</div>
+          <div class="q-a"><b>当前：</b>引入琥珀（MINOR）和红（MAJOR），严格限制只在告警灯使用。如果要绝对黑白，可退化为 MINOR 闪烁 / MAJOR 常亮。</div>
+        </div>
+      </div>
+      <div class="q">
+        <div class="q-no">03</div>
+        <div>
+          <div class="q-t">分段条用几格？<span class="q-badge">已确认</span></div>
+          <div class="q-d">按指标各自定，不统一长度。格宽固定 6px，格数随指标精度变化。</div>
+          <div class="q-a"><b>已定：</b>护盾 40 格、氢燃料 24 格、量子燃料 12 格、推进储备 10 格。「一格」在全页面是同一个视觉单位，条的长度反映精度差异。</div>
+        </div>
+      </div>
+      <div class="q">
+        <div class="q-no">04</div>
+        <div>
+          <div class="q-t">飞船名换行怎么处理？</div>
+          <div class="q-d">遥测给的 <code>name</code> 是 <code>"起源 M80\nOrigin M80"</code>，中英双行带换行符。</div>
+          <div class="q-a"><b>当前：</b>按换行拆成主行（中文）+ 副行（英文）。也可以只取第一行。</div>
+        </div>
+      </div>
+      <div class="q">
+        <div class="q-no">05</div>
+        <div>
+          <div class="q-t">无数据态要不要跟 0% 区分？<span class="q-badge">已确认</span></div>
+          <div class="q-d">proto3 零值不发送，字段缺失时拿不到值。未启动电源时燃料字段整键缺失。</div>
+          <div class="q-a"><b>已定：</b>区分。缺字段显示 <code>-</code>（全空格 + 灰字），真实 0% 显示「0%」。避免把「没数据」误读成「没油了」。</div>
+        </div>
+      </div>
+      <div class="q">
+        <div class="q-no">06</div>
+        <div>
+          <div class="q-t">图标用线性还是面性？</div>
+          <div class="q-d">当前是线性图标，1.5px 描边，30px 尺寸。</div>
+          <div class="q-a"><b>当前：</b>线性。纯黑背景上线性图标更轻，和「无底色」态搭配不打架；激活态反色后线条仍然清晰。</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+document.querySelectorAll('.seg').forEach(function(el){
+  var n = +el.dataset.cells, on = +el.dataset.on, na = el.dataset.na === '1';
+  for (var i = 0; i < n; i++){
+    var c = document.createElement('i');
+    if (i < on) c.className = 'on';
+    el.appendChild(c);
+  }
+  if (na) el.style.opacity = '.45';
+});
+document.querySelectorAll('.bar i[data-w]').forEach(function(el){
+  el.style.width = (parseFloat(el.dataset.w) * 100) + '%';
+});
+</script>
+</body>
+</html>

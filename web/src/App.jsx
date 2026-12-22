@@ -1,0 +1,201 @@
+import { useEffect, useState, useCallback, useRef } from 'react'
+import { conn, CONN, loadConnConfig, saveConnConfig } from './lib/conn'
+import { useTelemetry, useHello } from './hooks/useTelemetry'
+import useFitScale from './hooks/useFitScale'
+import { loadInject, applyInject } from './lib/inject'
+import Panel from './components/Panel'
+import Connect from './Connect'
+import Settings from './Settings'
+import DangerConfirm from './DangerConfirm'
+import Icon from './components/Icon'
+
+const APP_VERSION = __APP_VERSION__
+
+export default function App() {
+  const [cfg, setCfg] = useState(() => loadConnConfig())
+  const [connErr, setConnErr] = useState('')
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [toast, setToast] = useState(null)
+  const [busy, setBusy] = useState('')
+  const [exeInfo, setExeInfo] = useState(null)
+  const [dangerPending, setDangerPending] = useState(null)
+
+  const { state, detail, frame } = useTelemetry()
+  const { hello, actions, dangerous } = useHello()
+  const toastTimer = useRef(0)
+
+  const showToast = useCallback((text, isErr) => {
+    setToast({ text, err: !!isErr })
+    if (toastTimer.current) clearTimeout(toastTimer.current)
+    toastTimer.current = setTimeout(() => setToast(null), 2600)
+  }, [])
+
+  // 启动时应用已保存的注入
+  useEffect(() => {
+    applyInject(loadInject())
+  }, [])
+
+  // 有保存的连接配置就自动连
+  useEffect(() => {
+    if (cfg && cfg.host && cfg.port) {
+      conn.connect(cfg)
+    }
+    return () => conn.close(true)
+    // 只在挂载时执行一次
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
+    if (hello) {
+      setExeInfo({
+        exeVersion: hello.version || '',
+        gameVersion: hello.gameVersion || '',
+      })
+    }
+  }, [hello])
+
+  const handleConnect = useCallback((next) => {
+    setConnErr('')
+    saveConnConfig(next)
+    setCfg(next)
+    conn.connect(next)
+  }, [])
+
+  const handleResetConn = useCallback(() => {
+    conn.close()
+    setSettingsOpen(false)
+    setCfg(null)
+    try {
+      localStorage.removeItem('scpanel.conn')
+    } catch {
+      /* 忽略 */
+    }
+  }, [])
+
+  /**
+   * 触发动作。
+   * 语义严格对应「玩家点了一下」：一次点击 → 一次触发，
+   * 不排队、不重试、不循环、不定时。
+   */
+  const handleTrigger = useCallback(
+    async (name, holdable, confirmed) => {
+      // 只防同一个动作被重复点击。
+      // 原来写成 if (busy) return：一个按钮响应慢会连带阻塞全部按钮，
+      // 与按钮的 disabled 判定（只禁用同一个动作）不一致。
+      if (busy === name) return
+      setBusy(name)
+      // 只有 5 个动作支持按住；按住时长取一个短值，避免长按被误当成循环
+      const res = await conn.trigger(name, holdable ? 600 : 0, confirmed === true)
+      setBusy('')
+
+      if (res.status === 'OK' || res.status === 'TRIGGER_GAME_ACTION_STATUS_OK') {
+        showToast('已触发')
+      } else if (res.status === 'RATE_LIMITED' || res.status === 'TRIGGER_GAME_ACTION_STATUS_RATE_LIMITED') {
+        showToast('操作过快，游戏暂时拒绝了这次触发', true)
+      } else if (res.status === 'MAP_INACTIVE' || res.status === 'TRIGGER_GAME_ACTION_STATUS_MAP_INACTIVE') {
+        showToast('当前情境下该动作不可用', true)
+      } else if (res.status === 'FILTERED' || res.status === 'TRIGGER_GAME_ACTION_STATUS_FILTERED') {
+        showToast('游戏当前阻止了该动作', true)
+      } else if (res.status === 'UNKNOWN_ACTION' || res.status === 'TRIGGER_GAME_ACTION_STATUS_UNKNOWN_ACTION') {
+        showToast('当前游戏版本没有这个动作', true)
+      } else if (res.status === 'NEED_CONFIRM') {
+        showToast('该动作需要二次确认', true)
+      } else {
+        showToast(res.message || '触发失败', true)
+      }
+    },
+    [busy, showToast]
+  )
+
+  // 危险动作：打开确认框，确认框内部走完两步才会调用 handleTrigger
+  const handleDanger = useCallback((btn) => {
+    setDangerPending(btn)
+  }, [])
+
+  const handleDangerConfirm = useCallback(
+    async (name) => {
+      setDangerPending(null)
+      await handleTrigger(name, false, true)
+    },
+    [handleTrigger]
+  )
+
+  const connected = state === CONN.OPEN
+
+  // 连接界面出现的条件：还没有配置，或者连接已断开。
+  // 注意不能用「正在连接」标志位判断——连接失败后必须能回到表单改地址和令牌，
+  // 否则用户会卡在断开页面上无从下手。
+  const showConnect = !cfg || state === CONN.IDLE || state === CONN.CLOSED
+
+  // 溢出安全网：内容超出视口时等比缩小
+  const { wrapRef, innerRef } = useFitScale()
+
+  if (showConnect) {
+    return (
+      <div className="app">
+        <Connect
+          initial={cfg}
+          onConnect={handleConnect}
+          error={state === CONN.CLOSED ? detail : connErr}
+        />
+      </div>
+    )
+  }
+
+  return (
+    <div className="app">
+      <div className="topbar">
+        <div className="status">
+          <span className={'dot' + (connected ? ' ok' : state === CONN.CLOSED ? ' bad' : '')} />
+          <span>
+            {connected ? '已连接' : state === CONN.CONNECTING ? '连接中' : '已断开'}
+            {detail ? ` · ${detail}` : ''}
+          </span>
+        </div>
+        <div className="spacer" />
+        <span className="ver">v{APP_VERSION}</span>
+        <button className="icon-btn" onClick={() => setSettingsOpen(true)} aria-label="设置">
+          <Icon name="settings" />
+        </button>
+      </div>
+
+      <div className="fit-wrap" ref={wrapRef}>
+        <div className="fit-inner" ref={innerRef}>
+          {connected ? (
+            <Panel
+              frame={frame}
+              actions={actions}
+              dangerous={dangerous}
+              onTrigger={handleTrigger}
+              onDanger={handleDanger}
+              busy={busy}
+            />
+          ) : (
+            <div className="connect">
+              <div className="connect-card">
+                <h1>{state === CONN.CONNECTING ? '正在连接…' : '连接已断开'}</h1>
+                <div className="sub">{detail || '正在尝试重新连接。'}</div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {toast ? <div className={'toast' + (toast.err ? ' err' : '')}>{toast.text}</div> : null}
+      </div>
+
+      <DangerConfirm
+        action={dangerPending}
+        onCancel={() => setDangerPending(null)}
+        onConfirm={handleDangerConfirm}
+      />
+
+      <Settings
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        connInfo={{ ...cfg, ...exeInfo }}
+        onConnChange={setCfg}
+        onResetConn={handleResetConn}
+      />
+    </div>
+  )
+}

@@ -1,0 +1,430 @@
+/* ============================================================
+   SCPANEL 视觉规范（定稿）
+   依据 design/proposal.html
+   纯黑背景 · 零渐变 · 圆角方形按钮 · 分段条与连续条分工
+   ============================================================ */
+
+:root {
+  /* ---- 色彩 ---- */
+  --bg: #000000;
+  --fg: #ffffff;
+  --fg-near: #ededed;
+  --dim: #666666;
+  --track: #1f1f1f;
+  --cell-off: #2a2a2a;
+  /* 语义色：仅告警灯使用 */
+  --amber: #ffb020;
+  --red: #ff3b30;
+
+  /* ---- 圆角 ---- */
+  --r-btn: 1rem;
+  --r-btn-s: 0.82rem;
+  --r-cell: 0.12rem;
+  --r-bar: 0.19rem;
+  --r-chip: 999px;
+
+  /* ---- 字体 ---- */
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas,
+    "Liberation Mono", monospace;
+
+  /* ---- 相对尺寸（全部基于根字号，随视口缩放） ---- */
+  --btn: 6rem;
+  --btn-s: 4.75rem;
+  --icon: 1.88rem;
+  --icon-s: 1.5rem;
+  --bar-h: 0.88rem;
+  --cell-w: 0.375rem;
+  --cell-gap: 0.125rem;
+  --lamp-h: 2.1rem;
+  --gap: 0.88rem;
+  --gap-s: 0.5rem;
+  --pad: 1.25rem;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  background: var(--bg);
+  /* 根字号随视口缩放：这是「无滚动条 + 适配各种分辨率」的基础。
+     以视口短边为基准，4K 屏与 1080p 屏看到的是同一套布局，只是整体放大。
+     上限放到 40px：4K（vmin 2160）需要约 32px，卡在 22px 会让内容只占七成，
+     画面显得空。 */
+  font-size: clamp(8px, 1.48vmin, 40px);
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font);
+  font-size: 1rem;
+  line-height: 1.5;
+  height: 100%;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  /* 禁止选中：面板是仪表，不是文档 */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#root {
+  height: 100%;
+  overflow: hidden;
+}
+
+/* 输入框等可编辑区域恢复选中 */
+input,
+textarea,
+[contenteditable] {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* 数值统一等宽，避免跳动 */
+.num {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 图标基类：线性描边，跟随文字颜色。
+   SVG 默认填充黑色，不加基类在纯黑背景上会完全看不见。 */
+.ico {
+  width: 1.13rem;
+  height: 1.13rem;
+  flex: none;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ============================================================
+   按钮：圆角方形 · 图标在上 · 文字在下
+   激活＝白底黑字 / 不激活＝白描边无底色 / 不可用＝全灰
+   ============================================================ */
+.btn {
+  appearance: none;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.56rem;
+  width: var(--btn);
+  height: var(--btn);
+  flex: none;
+  border: 0.094rem solid var(--fg);
+  border-radius: var(--r-btn);
+  background: transparent;
+  color: var(--fg);
+  font-family: var(--font);
+  font-size: 0.75rem;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: background-color 0.12s, color 0.12s, border-color 0.12s;
+}
+
+.btn svg,
+.btn .ico {
+  width: var(--icon);
+  height: var(--icon);
+  flex: none;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.btn .lbl {
+  white-space: nowrap;
+}
+
+/* 激活：有底色 */
+.btn.on {
+  background: var(--fg);
+  border-color: var(--fg);
+  color: #000000;
+}
+
+/* 不激活：无底色（默认态，无需额外类） */
+
+/* 不可用：灰 */
+.btn.off,
+.btn:disabled {
+  border-color: var(--dim);
+  color: var(--dim);
+  cursor: not-allowed;
+}
+
+/* 危险按钮：红色。
+   仍遵守「填充＝激活」的规则：激活时红底黑字，未激活时红描边红字。
+   不可用时照样变灰——红色只表示危险，不表示可用。 */
+.btn.danger {
+  border-color: var(--red);
+  color: var(--red);
+}
+
+.btn.danger.on {
+  background: var(--red);
+  border-color: var(--red);
+  color: #000000;
+}
+
+.btn.danger:focus-visible {
+  outline-color: var(--red);
+}
+
+.btn:focus-visible {
+  outline: 0.125rem solid var(--fg);
+  outline-offset: 0.19rem;
+}
+
+.btn:not(.off):not(:disabled):active {
+  transform: scale(0.96);
+}
+
+.btn-s {
+  width: var(--btn-s);
+  height: var(--btn-s);
+  border-radius: var(--r-btn-s);
+  gap: 0.44rem;
+  font-size: 0.69rem;
+}
+
+.btn-s svg,
+.btn-s .ico {
+  width: var(--icon-s);
+  height: var(--icon-s);
+}
+
+/* ============================================================
+   分段条：可调量
+   格宽固定，格数随指标定 → 条的长度反映精度差异
+   ============================================================ */
+.seg {
+  display: flex;
+  gap: var(--cell-gap);
+  height: var(--bar-h);
+}
+
+.seg i {
+  flex: none;
+  width: var(--cell-w);
+  background: var(--cell-off);
+  border-radius: var(--r-cell);
+}
+
+.seg i.on {
+  background: var(--fg);
+}
+
+/* 无数据：整条压暗，与真实 0% 区分 */
+.seg.na {
+  opacity: 0.45;
+}
+
+.seg-row {
+  display: grid;
+  grid-template-columns: 6.5rem 1fr 4.5rem;
+  align-items: center;
+  gap: 0.88rem;
+}
+
+.seg-row .k {
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+.seg-row .v {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.82rem;
+  text-align: right;
+}
+
+.seg-row .v.na {
+  color: var(--dim);
+}
+
+/* ============================================================
+   连续条：不可调量
+   ============================================================ */
+.bar {
+  height: var(--bar-h);
+  background: var(--track);
+  border-radius: var(--r-bar);
+  overflow: hidden;
+}
+
+.bar i {
+  display: block;
+  height: 100%;
+  background: var(--fg);
+  border-radius: var(--r-bar);
+  transition: width 0.18s linear;
+}
+
+.bar-row {
+  display: grid;
+  grid-template-columns: 6.5rem 1fr 4.5rem;
+  align-items: center;
+  gap: 0.88rem;
+}
+
+.bar-row .k {
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+.bar-row .v {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.82rem;
+  text-align: right;
+}
+
+/* ============================================================
+   告警灯
+   NOMINAL 白底 / OFF 暗描边 / MINOR 琥珀描边 / MAJOR 红底
+   ============================================================ */
+.ann {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: var(--gap-s);
+}
+
+.lamp {
+  height: var(--lamp-h);
+  border-radius: 0.44rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  border: 0.094rem solid var(--cell-off);
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+.lamp.nominal {
+  background: var(--fg);
+  border-color: var(--fg);
+  color: #000000;
+}
+
+.lamp.minor {
+  border-color: var(--amber);
+  color: var(--amber);
+}
+
+.lamp.major {
+  background: var(--red);
+  border-color: var(--red);
+  color: #000000;
+}
+
+/* 闪烁只用透明度硬切，不做淡入淡出，避免被读成渐变 */
+.lamp.blink {
+  animation: lamp-blink 0.9s steps(2, start) infinite;
+}
+
+@keyframes lamp-blink {
+  to {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lamp.blink {
+    animation: none;
+  }
+}
+
+/* ============================================================
+   通用：区块、键值、标签
+   ============================================================ */
+.block-h {
+  font-size: 0.69rem;
+  letter-spacing: 0.14em;
+  color: var(--dim);
+  margin-bottom: 0.75rem;
+}
+
+.kv {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.44rem 1.25rem;
+  font-size: 0.82rem;
+}
+
+.kv dt {
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+.kv dd {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.chip {
+  border: 0.094rem solid var(--fg);
+  border-radius: var(--r-chip);
+  padding: 0.28rem 0.82rem;
+  font-size: 0.75rem;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.chip.hollow {
+  border-color: var(--cell-off);
+  color: var(--dim);
+}
+
+.tag {
+  border: 0.0625rem solid var(--cell-off);
+  border-radius: 0.375rem;
+  padding: 0.19rem 0.56rem;
+  font-size: 0.69rem;
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+.tag.on {
+  border-color: var(--fg);
+  color: var(--fg);
+}
+
+.divider {
+  height: 0.0625rem;
+  background: var(--cell-off);
+  border: none;
+}
+
+.muted {
+  color: var(--dim);
+}
+
+/* 滚动条：全局隐藏，界面不允许出现滚动条 */
+* {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+*::-webkit-scrollbar {
+  display: none;
+}

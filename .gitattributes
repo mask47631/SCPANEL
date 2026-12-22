@@ -1,0 +1,15 @@
+# 统一行尾：仓库内文本一律 LF。
+# CI 里的 shell 脚本如果带 CRLF，bash 会把 \r 当成命令的一部分而报错。
+* text=auto eol=lf
+
+# Windows 批处理与 PowerShell 保持 CRLF，否则会解析失败
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# 二进制不转换
+*.png binary
+*.jpg binary
+*.ico binary
+*.exe binary
+*.zip binary
