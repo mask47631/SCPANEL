@@ -221,15 +221,34 @@
   justify-content: center;
 }
 
-/* 需游戏内前置的按钮组：与常规组拉开距离，视觉上降一级 */
-.btn-groups-cond {
+/* 第二行：角色 + 需游戏内前置 */
+.btn-groups-row2 {
   margin-top: 0.88rem;
   padding-top: 0.88rem;
   border-top: 0.0625rem solid var(--cell-off);
 }
 
-.btn-groups-cond .btn-group-h {
+/* 需游戏内前置的按钮组：标题用灰，视觉上降一级 */
+.btn-group-cond .btn-group-h {
   color: var(--dim);
+}
+
+/* 表情选择框：34 个表情排成网格 */
+.modal-emote {
+  width: min(52rem, 100%);
+  height: min(34rem, 100%);
+}
+
+.emote-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: 0.5rem;
+  align-content: start;
+}
+
+.emote-grid .btn {
+  width: 100%;
+  height: 3.25rem;
 }
 
 .btn-group {

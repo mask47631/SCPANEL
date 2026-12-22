@@ -7,6 +7,7 @@ import Panel from './components/Panel'
 import Connect from './Connect'
 import Settings from './Settings'
 import DangerConfirm from './DangerConfirm'
+import EmotePicker from './EmotePicker'
 import Icon from './components/Icon'
 
 const APP_VERSION = __APP_VERSION__
@@ -19,6 +20,7 @@ export default function App() {
   const [busy, setBusy] = useState('')
   const [exeInfo, setExeInfo] = useState(null)
   const [dangerPending, setDangerPending] = useState(null)
+  const [emoteOpen, setEmoteOpen] = useState(false)
 
   const { state, detail, frame } = useTelemetry()
   const { hello, actions, dangerous } = useHello()
@@ -112,6 +114,19 @@ export default function App() {
     setDangerPending(btn)
   }, [])
 
+  // 表情：点「表情」按钮只打开选择框，选中具体表情后才触发一次动作
+  const handleEmoteOpen = useCallback(() => {
+    setEmoteOpen(true)
+  }, [])
+
+  const handleEmotePick = useCallback(
+    async (name) => {
+      setEmoteOpen(false)
+      await handleTrigger(name, false)
+    },
+    [handleTrigger]
+  )
+
   const handleDangerConfirm = useCallback(
     async (name) => {
       setDangerPending(null)
@@ -168,6 +183,7 @@ export default function App() {
               dangerous={dangerous}
               onTrigger={handleTrigger}
               onDanger={handleDanger}
+              onEmote={handleEmoteOpen}
               busy={busy}
             />
           ) : (
@@ -182,6 +198,13 @@ export default function App() {
 
         {toast ? <div className={'toast' + (toast.err ? ' err' : '')}>{toast.text}</div> : null}
       </div>
+
+      <EmotePicker
+        open={emoteOpen}
+        actions={actions}
+        onPick={handleEmotePick}
+        onClose={() => setEmoteOpen(false)}
+      />
 
       <DangerConfirm
         action={dangerPending}

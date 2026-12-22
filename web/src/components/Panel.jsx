@@ -10,7 +10,7 @@ import { FlightEnv, Location, Account, Contract, Performance } from './InfoBlock
  * 各区块按「有没有数据」决定是否渲染：
  * 步行时没有 vehicle，飞行仪表与武器区块直接不出现，而不是显示一堆 0。
  */
-export default function Panel({ frame, actions, dangerous, onTrigger, onDanger, busy }) {
+export default function Panel({ frame, actions, dangerous, onTrigger, onDanger, onEmote, busy }) {
   const vehicle = opt(frame, 'vehicle')
   const actor = opt(frame, 'actor')
   const game = opt(frame, 'game')
@@ -78,6 +78,7 @@ export default function Panel({ frame, actions, dangerous, onTrigger, onDanger, 
           frame={frame}
           actions={actions}
           onTrigger={onTrigger}
+          onEmote={onEmote}
           busy={busy}
         />
       </section>
