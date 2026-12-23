@@ -289,6 +289,52 @@
   white-space: nowrap;
 }
 
+/* ---------- 数值方块 ----------
+   与圆环量表同一套语言：按钮大小、圆角方形、蓝色（--val），
+   结构一致（数值在上、标签在下，都在方块内），只是没有环。 */
+.tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.62rem;
+}
+
+.tile {
+  width: var(--btn);
+  height: var(--btn);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.31rem;
+  padding: 0.44rem;
+  border: 0.094rem solid var(--val);
+  border-radius: var(--r-btn);
+}
+
+.tile-val {
+  font-size: calc(0.94rem * var(--ts));
+  color: var(--val);
+  text-align: center;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+/* 数值长短不一，按长度降字号避免溢出方块 */
+.tile-val.s {
+  font-size: calc(0.75rem * var(--ts));
+}
+
+.tile-val.xs {
+  font-size: calc(0.62rem * var(--ts));
+}
+
+.tile-lbl {
+  font-size: calc(0.69rem * var(--ts));
+  color: var(--dim);
+  white-space: nowrap;
+}
+
 /* 无数据：环与读数一起压暗，与真实 0% 区分 */
 .ring.na {
   border-color: var(--val-dim);

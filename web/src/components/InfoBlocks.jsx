@@ -10,6 +10,38 @@ import {
   enumName,
 } from '../lib/telemetry'
 
+/**
+ * 数值方块
+ *
+ * 与圆环量表同一套语言：按钮大小、圆角方形、蓝色（--val），
+ * 与白色按钮区分——按钮能按，这里只能看。
+ * 结构也一致：数值在上、标签在下，都在方块内。
+ *
+ * 数值长短不一（分片 ID、余额、显存），按长度自动降字号避免溢出。
+ */
+function Tile({ label, value }) {
+  const text = value === undefined || value === null ? '-' : String(value)
+  const len = text.length
+  const size = len > 16 ? 'xs' : len > 10 ? 's' : ''
+  return (
+    <div className="tile">
+      <span className={'tile-val num' + (size ? ' ' + size : '')}>{text}</span>
+      <span className="tile-lbl">{label}</span>
+    </div>
+  )
+}
+
+/** 一组数值方块 */
+function Tiles({ rows }) {
+  return (
+    <div className="tiles">
+      {rows.map(([k, val]) => (
+        <Tile key={k} label={k} value={val} />
+      ))}
+    </div>
+  )
+}
+
 /** 飞行与环境 */
 export function FlightEnv({ frame }) {
   const v = opt(frame, 'vehicle')
@@ -71,14 +103,7 @@ export function FlightEnv({ frame }) {
   return (
     <div className="block">
       <div className="block-h">飞行与环境</div>
-      <dl className="kv kv-adaptive">
-        {rows.map(([k, val]) => (
-          <div className="kv-row" key={k}>
-            <dt>{k}</dt>
-            <dd>{val}</dd>
-          </div>
-        ))}
-      </dl>
+      <Tiles rows={rows} />
     </div>
   )
 }
@@ -134,14 +159,7 @@ export function Account({ frame }) {
   return (
     <div className="block">
       <div className="block-h">账户</div>
-      <dl className="kv">
-        {rows.map(([k, val]) => (
-          <div className="kv-row" key={k}>
-            <dt>{k}</dt>
-            <dd>{val}</dd>
-          </div>
-        ))}
-      </dl>
+      <Tiles rows={rows} />
     </div>
   )
 }
@@ -206,14 +224,7 @@ export function Performance({ frame }) {
   return (
     <div className="block">
       <div className="block-h">性能</div>
-      <dl className="kv kv-cols">
-        {items.map(([k, val]) => (
-          <div className="kv-row" key={k}>
-            <dt>{k}</dt>
-            <dd>{val}</dd>
-          </div>
-        ))}
-      </dl>
+      <Tiles rows={items} />
     </div>
   )
 }
