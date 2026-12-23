@@ -1,34 +1,76 @@
+import { useEffect, useState } from 'react'
 import { opt, splitShipName, enumName } from '../lib/telemetry'
-import Annunciator from './Annunciator'
-import SystemButtons, { DangerButtons, shipChips } from './SystemButtons'
-import SegRing, { ContRing, GaugeRing } from './Bars'
-import Weapons from './Weapons'
-import { FlightEnv, Location, Account, Contract, Performance } from './InfoBlocks'
+import { buildCtx, Button, shipChips } from './SystemButtons'
+import Row from './Row'
+import LayoutEditor from './LayoutEditor'
+import ComponentPicker from './ComponentPicker'
+import {
+  defaultLayout,
+  unplacedDanger,
+  placedRowIndex,
+  setGlobalSize,
+  patchRow,
+  addRow,
+  removeRow,
+  moveRow,
+  removeItem,
+  moveItemToRow,
+  addItemsToRow,
+  moveItemInRow,
+} from '../lib/layout'
 
 /**
  * 面板主体
  *
- * 所有区块**始终渲染**，无数据时由各组件显示占位（'-' 或「未乘载具」），
- * 而不是整块消失。整块消失会让上下飞船时布局跳动，
- * 面板是给人在驾驶舱里扫一眼用的，位置稳定比省空间重要。
+ * 标题栏固定，中间是用户自己摆的若干「行」，底部是没被放进任何一行的危险按钮。
+ * 行内放不下会自动换行；整体超出视口时由 useFitScale 等比缩小兜底。
+ *
+ * 编辑态下按钮不可触发——摆布局时误触游戏动作是不可接受的。
  */
-export default function Panel({ frame, actions, dangerous, onTrigger, onDanger, onEmote, busy }) {
+export default function Panel({
+  frame,
+  actions,
+  dangerous,
+  onTrigger,
+  onDanger,
+  onEmote,
+  busy,
+  layout,
+  onLayout,
+  editing,
+  onDoneEdit,
+}) {
+  const [selected, setSelected] = useState('')
+  const [pickerRowId, setPickerRowId] = useState('')
+
   const vehicle = opt(frame, 'vehicle')
   const actor = opt(frame, 'actor')
   const game = opt(frame, 'game')
+  const ctx = { ...buildCtx(frame, actions), dangerSet: new Set(dangerous || []) }
 
   const ship = splitShipName(opt(vehicle, 'state', 'name'))
   const maker = opt(vehicle, 'state', 'manufacturer')
   const cls = opt(vehicle, 'state', 'class_name')
   const vtype = enumName('vehicleType', opt(vehicle, 'state', 'type'))
   const chips = shipChips(frame)
-
-  const seated = opt(actor, 'state', 'locomotion') === 'ACTOR_LOCOMOTION_STATE_SEATED'
   const inGame = opt(game, 'state') === 'GAME_STATE_IN_GAME'
 
-  const inst = opt(vehicle, 'state', 'flight', 'instruments')
-  const shields = opt(vehicle, 'state', 'shields')
-  const vitals = opt(actor, 'vitals')
+  // 正常态不显示空行：留着一块空白只会让人以为界面坏了。
+  const rows = editing ? layout.rows : layout.rows.filter((r) => r.items.length > 0)
+  const pickerRow = layout.rows.find((r) => r.id === pickerRowId) || null
+  const dangerLeft = unplacedDanger(layout)
+
+  // 选中的组件被移走后取消选中
+  useEffect(() => {
+    if (selected && placedRowIndex(layout, selected) < 0) setSelected('')
+  }, [layout, selected])
+
+  useEffect(() => {
+    if (!editing) {
+      setSelected('')
+      setPickerRowId('')
+    }
+  }, [editing])
 
   return (
     <div className="panel">
@@ -65,71 +107,81 @@ export default function Panel({ frame, actions, dangerous, onTrigger, onDanger, 
         </div>
       </header>
 
-      {/* 告警灯：无载具时全部暗态占位，保持高度不变 */}
-      <section className="p-sec">
-        <div className="block-h">告警</div>
-        <Annunciator vehicle={vehicle} />
-      </section>
+      {editing && (
+        <LayoutEditor
+          layout={layout}
+          onGlobalSize={(size) => onLayout(setGlobalSize(layout, size))}
+          onAddRow={() => onLayout(addRow(layout))}
+          onReset={() => onLayout(defaultLayout())}
+          onImport={(next) => onLayout(next)}
+          onDone={onDoneEdit}
+        />
+      )}
 
-      {/* 系统按钮 */}
-      <section className="p-sec">
-        <div className="block-h">系统</div>
-        <SystemButtons
+      {rows.map((row, i) => (
+        <Row
+          key={row.id}
+          row={row}
+          index={i}
+          total={rows.length}
+          layout={layout}
           frame={frame}
-          actions={actions}
+          ctx={ctx}
+          busy={busy}
           onTrigger={onTrigger}
-          onEmote={onEmote}
-          busy={busy}
-        />
-      </section>
-
-      {/* 主体两栏 */}
-      <div className="p-body">
-        <div className="p-col">
-          {/* 无载具时各条显示 '-'，条本身压暗，高度不变 */}
-          <div className="block">
-            <div className="block-h">可调量</div>
-            <div className="rings">
-              <SegRing label="护盾" value={opt(shields, 'level')} cells={40} />
-              <SegRing label="氢燃料" value={opt(inst, 'hydrogen_fuel')} cells={24} />
-              <SegRing label="量子燃料" value={opt(inst, 'quantum_fuel')} cells={12} />
-              <SegRing label="推进储备" value={opt(inst, 'boost', 'reserves')} cells={10} />
-            </div>
-          </div>
-
-          <div className="block">
-            <div className="block-h">不可调量</div>
-            <div className="rings">
-              <ContRing label="船体" value={opt(vehicle, 'state', 'health')} />
-              <GaugeRing label="生命" gauge={opt(vitals, 'health')} />
-              <GaugeRing label="氧气" gauge={opt(vitals, 'oxygen')} />
-              <GaugeRing label="饱食" gauge={opt(vitals, 'hunger')} />
-              <GaugeRing label="口渴" gauge={opt(vitals, 'thirst')} />
-            </div>
-          </div>
-
-          <Weapons frame={frame} />
-        </div>
-
-        <div className="p-col">
-          <FlightEnv frame={frame} />
-          <Contract frame={frame} />
-          <Location frame={frame} />
-          <Account frame={frame} />
-          <Performance frame={frame} />
-        </div>
-      </div>
-
-      {/* 危险操作放底部：离常用按钮远，降低误点概率 */}
-      <section className="p-sec p-sec-danger">
-        <DangerButtons
-          frame={frame}
-          actions={actions}
-          dangerous={dangerous}
           onDanger={onDanger}
-          busy={busy}
+          onEmote={onEmote}
+          editing={editing}
+          selected={selected}
+          onSelect={setSelected}
+          onRowPatch={(rowId, patch) => onLayout(patchRow(layout, rowId, patch))}
+          onRowMove={(rowId, dir) => onLayout(moveRow(layout, rowId, dir))}
+          onRowRemove={(rowId) => onLayout(removeRow(layout, rowId))}
+          onOpenPicker={(rowId) => setPickerRowId(rowId)}
+          onItemMove={(id, dir) => onLayout(moveItemInRow(layout, id, dir))}
+          onItemToRow={(id, rowId) => onLayout(moveItemToRow(layout, id, rowId))}
+          onItemRemove={(id) => onLayout(removeItem(layout, id))}
         />
-      </section>
+      ))}
+
+      {editing && rows.length === 0 && (
+        <div className="block-empty">还没有行，点「+ 添加一行」开始</div>
+      )}
+
+      {/* 没被放进任何一行的危险按钮留在底部：离常用按钮远，降低误点概率 */}
+      {dangerLeft.length > 0 && (
+        <section className="p-sec p-sec-danger">
+          <div className="block-h block-h-danger">
+            危险操作 · 需二次确认
+            {editing ? <span className="block-h-note">可在「+ 组件」里移到任意一行</span> : null}
+          </div>
+          <div className="row" style={{ '--btn': layout.globalSize + 'rem' }}>
+            {dangerLeft.map((b) => (
+              <Button
+                key={b.id}
+                b={b}
+                ctx={ctx}
+                isDanger={ctx.dangerSet.has(b.action)}
+                busy={busy}
+                editing={editing}
+                onTrigger={onTrigger}
+                onDanger={onDanger}
+                onEmote={onEmote}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
+      <ComponentPicker
+        row={pickerRow}
+        layout={layout}
+        onAdd={(rowId, ids) => {
+          onLayout(addItemsToRow(layout, rowId, ids))
+          setPickerRowId('')
+        }}
+        onClose={() => setPickerRowId('')}
+      />
     </div>
   )
 }

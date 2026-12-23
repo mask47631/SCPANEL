@@ -3,6 +3,7 @@ import { conn, CONN, loadConnConfig, saveConnConfig } from './lib/conn'
 import { useTelemetry, useHello } from './hooks/useTelemetry'
 import useFitScale from './hooks/useFitScale'
 import { loadInject, applyInject } from './lib/inject'
+import { loadLayout, saveLayout } from './lib/layout'
 import Panel from './components/Panel'
 import Connect from './Connect'
 import Settings from './Settings'
@@ -22,10 +23,17 @@ export default function App() {
   const [dangerPending, setDangerPending] = useState(null)
   const [emoteOpen, setEmoteOpen] = useState(false)
   const [isFull, setIsFull] = useState(false)
+  const [layout, setLayout] = useState(() => loadLayout())
+  const [editing, setEditing] = useState(false)
 
   const { state, detail, frame } = useTelemetry()
   const { hello, actions, dangerous } = useHello()
   const toastTimer = useRef(0)
+
+  // 布局改动立即落盘：只存本机浏览器，不上传、不同步
+  useEffect(() => {
+    saveLayout(layout)
+  }, [layout])
 
   const showToast = useCallback((text, isErr) => {
     setToast({ text, err: !!isErr })
@@ -168,8 +176,9 @@ export default function App() {
   // 否则用户会卡在断开页面上无从下手。
   const showConnect = !cfg || state === CONN.IDLE || state === CONN.CLOSED
 
-  // 溢出安全网：内容超出视口时等比缩小
-  const { wrapRef, innerRef } = useFitScale()
+  // 溢出安全网：内容超出视口时等比缩小。
+  // 编辑态必须冻结：编辑条会让内容变高，缩小后按钮和方块就与正常态对不上了。
+  const { wrapRef, innerRef } = useFitScale(!editing)
 
   if (showConnect) {
     return (
@@ -184,7 +193,7 @@ export default function App() {
   }
 
   return (
-    <div className="app">
+    <div className={'app' + (editing ? ' editing' : '')}>
       <div className="topbar">
         <div className="status">
           <span className={'dot' + (connected ? ' ok' : state === CONN.CLOSED ? ' bad' : '')} />
@@ -214,6 +223,19 @@ export default function App() {
         >
           <Icon name="fullscreenExit" />
         </button>
+        {/* 布局编辑：进入后按钮不会触发游戏动作 */}
+        <button
+          className={'icon-btn' + (editing ? ' on' : '')}
+          onClick={() => {
+            const next = !editing
+            setEditing(next)
+            showToast(next ? '布局编辑中：按钮不会触发动作' : '布局已保存')
+          }}
+          aria-label={editing ? '退出布局编辑' : '布局编辑'}
+          title={editing ? '退出布局编辑' : '布局编辑'}
+        >
+          <Icon name="layout" />
+        </button>
         <button className="icon-btn" onClick={() => setSettingsOpen(true)} aria-label="设置">
           <Icon name="settings" />
         </button>
@@ -230,6 +252,10 @@ export default function App() {
               onDanger={handleDanger}
               onEmote={handleEmoteOpen}
               busy={busy}
+              layout={layout}
+              onLayout={setLayout}
+              editing={editing}
+              onDoneEdit={() => setEditing(false)}
             />
           ) : (
             <div className="connect">

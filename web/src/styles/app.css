@@ -174,33 +174,84 @@
   flex: none;
 }
 
-/* 主体区块：两列网格，自然高度。
-   不用 CSS 多列：多列在容器高度受限时会把放不下的内容溢出成新列并被裁掉，
-   表现就是「底部区块凭空消失」。高度交给内容，超出视口由 useFitScale 整体缩小。 */
-.p-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 1.25rem 2rem;
-  align-items: start;
-}
-
-.p-col {
-  min-width: 0;
+/* ---------- 行 ----------
+   面板主体由若干「行」组成，行内放组件，放不下自动换行。
+   每一行用自己的 --btn 决定按钮 / 圆环 / 数值方块的尺寸；
+   --u 是「尺寸为 6rem 时等于 1rem」的缩放单位，组件内部的间距与字号都乘它，
+   于是整块等比缩放，尺寸怎么调文字都不会出框。 */
+.row {
+  --u: calc(var(--btn) / 6);
+  --r-btn: calc(var(--u) * 1);
+  --r-btn-s: calc(var(--u) * 0.82);
+  --btn-s: calc(var(--u) * 4.75);
+  --icon: calc(var(--u) * 1.88);
+  --icon-s: calc(var(--u) * 1.5);
   display: flex;
-  flex-direction: column;
-  gap: 1.06rem;
-  container-type: inline-size;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: calc(var(--u) * 0.62);
 }
 
-.p-body > .block {
-  break-inside: avoid;
-  -webkit-column-break-inside: avoid;
-  page-break-inside: avoid;
-  margin-bottom: 1.25rem;
+.row-sec {
+  min-width: 0;
 }
 
-.p-body > .block:last-child {
-  margin-bottom: 0;
+/* 组件外壳：正常态只是布局容器，不参与视觉 */
+.item {
+  position: relative;
+  display: flex;
+  flex: none;
+  min-width: 0;
+}
+
+/* 整块区块：可与其他区块并排，放不下自动换行 */
+.item-block {
+  flex: 1 1 22rem;
+}
+
+/* 独占一行的区块（告警灯） */
+.item-full {
+  flex: 1 1 100%;
+}
+
+/* 区块内容必须撑满所在的组件格子。
+   flex 子项默认按内容收缩：告警灯会挤在左边，武器方块会提前换行。 */
+.item > .block,
+.item > .ann {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+}
+
+/* 编辑态：点组件是「选中」，不会触发游戏动作 */
+.item.editing {
+  cursor: pointer;
+}
+
+.item.editing > *:not(.item-x) {
+  pointer-events: none;
+}
+
+.item.sel {
+  outline: 0.125rem dashed var(--fg);
+  outline-offset: 0.19rem;
+}
+
+.item-x {
+  position: absolute;
+  top: -0.44rem;
+  right: -0.44rem;
+  z-index: 2;
+  width: 1.25rem;
+  height: 1.25rem;
+  padding: 0;
+  border-radius: 50%;
+  border: 0.0625rem solid var(--fg);
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 0.82rem;
+  line-height: 1;
+  cursor: pointer;
 }
 
 .block {
@@ -217,11 +268,6 @@
 /* ---------- 圆环量表 ----------
    尺寸与按钮一致（--btn），外观也是圆角方形，
    但用 --val 蓝色与按钮的白色区分：按钮能按，圆环只能看。 */
-.rings {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.62rem;
-}
 
 /* 整体就是一块按钮大小的圆角方块：环在上、标签在下，都在里面——
    与按钮的结构完全一致，只有颜色不同（按钮白、圆环蓝）。 */
@@ -233,9 +279,9 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.25rem;
-  padding: 0.44rem;
-  border: 0.094rem solid var(--val);
+  gap: calc(var(--u) * 0.13);
+  padding: calc(var(--u) * 0.31);
+  border: max(1px, calc(var(--u) * 0.094)) solid var(--val);
   border-radius: var(--r-btn);
 }
 
@@ -275,16 +321,29 @@
   stroke: var(--val);
 }
 
+/* 读数必须落在环的内圈里：字号按字符数降档（见 Bars.jsx 的 valClass），
+   固定字号会让「100%」压到环上。 */
 .ring-val {
   position: relative;
-  font-size: calc(0.82rem * var(--ts));
+  max-width: 100%;
+  font-size: calc(var(--u) * 0.82 * var(--ts));
   color: var(--val);
   text-align: center;
   line-height: 1;
+  white-space: nowrap;
+}
+
+.ring-val.s {
+  font-size: calc(var(--u) * 0.6 * var(--ts));
+}
+
+.ring-val.xs {
+  font-size: calc(var(--u) * 0.48 * var(--ts));
 }
 
 .ring-lbl {
-  font-size: calc(0.69rem * var(--ts));
+  font-size: calc(var(--u) * 0.69 * var(--ts));
+  line-height: 1.15;
   color: var(--dim);
   white-space: nowrap;
 }
@@ -295,7 +354,7 @@
 .tiles {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.62rem;
+  gap: calc(var(--u) * 0.62);
 }
 
 .tile {
@@ -306,14 +365,14 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.31rem;
-  padding: 0.44rem;
-  border: 0.094rem solid var(--val);
+  gap: calc(var(--u) * 0.31);
+  padding: calc(var(--u) * 0.44);
+  border: max(1px, calc(var(--u) * 0.094)) solid var(--val);
   border-radius: var(--r-btn);
 }
 
 .tile-val {
-  font-size: calc(0.94rem * var(--ts));
+  font-size: calc(var(--u) * 0.94 * var(--ts));
   color: var(--val);
   text-align: center;
   line-height: 1.15;
@@ -322,15 +381,15 @@
 
 /* 数值长短不一，按长度降字号避免溢出方块 */
 .tile-val.s {
-  font-size: calc(0.75rem * var(--ts));
+  font-size: calc(var(--u) * 0.75 * var(--ts));
 }
 
 .tile-val.xs {
-  font-size: calc(0.62rem * var(--ts));
+  font-size: calc(var(--u) * 0.62 * var(--ts));
 }
 
 .tile-lbl {
-  font-size: calc(0.69rem * var(--ts));
+  font-size: calc(var(--u) * 0.69 * var(--ts));
   color: var(--dim);
   white-space: nowrap;
 }
@@ -341,44 +400,6 @@
 }
 
 .ring.na .ring-val {
-  color: var(--dim);
-}
-
-/* ---------- 按钮分组 ---------- */
-/* 常规按钮组：一行到底不换行，组间自动均分剩余宽度，让按钮横向铺满。
-   视口窄时由 useFitScale 按宽度整体缩小，不会横向溢出。 */
-.btn-groups {
-  display: flex;
-  flex-wrap: nowrap;
-  justify-content: space-between;
-  gap: 0.62rem 1.25rem;
-  align-items: flex-start;
-}
-
-/* 危险操作区：整组居中 */
-.btn-groups-center {
-  justify-content: center;
-}
-
-/* 第一行按钮整体放大 50%（6rem → 9rem，图标同步放大） */
-.btn-groups-lg {
-  --btn: 9rem;
-  --icon: 2.82rem;
-}
-
-.btn-groups-lg .btn {
-  gap: 0.84rem;
-}
-
-/* 第二行：角色 + 需游戏内前置 */
-.btn-groups-row2 {
-  margin-top: 0.88rem;
-  padding-top: 0.88rem;
-  border-top: 0.0625rem solid var(--cell-off);
-}
-
-/* 需游戏内前置的按钮组：标题用灰，视觉上降一级 */
-.btn-group-cond .btn-group-h {
   color: var(--dim);
 }
 
@@ -419,163 +440,103 @@
   height: 3.25rem;
 }
 
-.btn-group {
-  display: flex;
-  flex-direction: column;
-  gap: 0.56rem;
-  flex: none;
-  min-width: 0;
-}
-
-.btn-group-h {
-  font-size: calc(0.69rem * var(--ts));
-  letter-spacing: 0.14em;
-  color: var(--dim);
-  white-space: nowrap;
-}
-
-.btn-group-danger .btn-group-h {
-  text-align: center;
-}
-
-.btn-group-h-danger {
-  color: var(--red);
-}
-
 /* 危险操作区：放在面板底部，用分隔线与常规内容隔开 */
 .p-sec-danger {
   padding-top: 1rem;
   border-top: 0.0625rem solid var(--cell-off);
 }
 
-.btn-group-danger .btns {
-  gap: 0.75rem;
-  justify-content: center;
+.block-h-danger {
+  color: var(--red);
 }
 
-.btn-group .btns {
+.block-h-note {
+  margin-left: 0.62rem;
+  letter-spacing: 0;
+  color: var(--dim);
+}
+
+/* ---------- 武器 ----------
+   与圆环量表、数值方块同一套语言：按钮大小、圆角方形、蓝色（--val）——
+   蓝色表示「只能看」，武器状态不可点。
+   框内三行：短名 / 尺寸 / 状态，文字全部在框内。 */
+.wtiles {
   display: flex;
-  flex-wrap: nowrap;
-  gap: 0.62rem;
+  flex-wrap: wrap;
+  gap: calc(var(--u) * 0.62);
 }
 
-/* ---------- 武器 ---------- */
-.wpn {
-  display: grid;
-  gap: 0.38rem;
-}
-
-/* 列足够宽时武器排成两列，高度接近减半——这是整体高度的最大单项 */
-@container (min-width: 430px) {
-  .wpn {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 0.38rem 0.5rem;
-  }
-}
-
-.wpn-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  gap: 0.62rem;
+.wtile {
+  width: var(--btn);
+  height: var(--btn);
+  flex: none;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  border: 0.0625rem solid var(--cell-off);
-  border-radius: 0.62rem;
-  padding: 0.31rem 0.62rem;
+  justify-content: center;
+  gap: calc(var(--u) * 0.13);
+  padding: calc(var(--u) * 0.44);
+  border: max(1px, calc(var(--u) * 0.094)) solid var(--val);
+  border-radius: var(--r-btn);
 }
 
-.wpn-main {
-  min-width: 0;
-}
-
-.wpn-name {
-  font-size: calc(0.82rem * var(--ts));
+/* 短名：最多 4 个汉字；超长降字号，再长由省略号截断，绝不出框 */
+.wtile-name {
+  max-width: 100%;
+  font-size: calc(var(--u) * 0.75 * var(--ts));
+  line-height: 1.15;
+  color: var(--val);
+  text-align: center;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.wpn-size {
-  margin-left: 0.5rem;
-  font-family: var(--mono);
-  font-size: calc(0.69rem * var(--ts));
+.wtile-name.s {
+  font-size: calc(var(--u) * 0.66 * var(--ts));
+}
+
+.wtile-name.xs {
+  font-size: calc(var(--u) * 0.56 * var(--ts));
+}
+
+.wtile-size {
+  font-size: calc(var(--u) * 0.69 * var(--ts));
+  line-height: 1.1;
   color: var(--dim);
 }
 
-.wpn-raw {
-  margin-top: 0.13rem;
-  font-family: var(--mono);
-  font-size: calc(0.69rem * var(--ts));
+.wtile-state {
+  font-size: calc(var(--u) * 0.69 * var(--ts));
+  line-height: 1.1;
   color: var(--dim);
+  white-space: nowrap;
+}
+
+/* 可开火：状态行点亮成蓝色 */
+.wtile-state.on {
+  color: var(--val);
+}
+
+/* 断电：整块压暗，与「通电但不可开火」区分开 */
+.wtile.na {
+  border-color: var(--val-dim);
+}
+
+.wtile.na .wtile-name {
+  color: var(--dim);
+}
+
+/* 不在当前预设：只改线型，不引入新颜色 */
+.wtile.out {
+  border-style: dashed;
+}
+
+/* 区块标题过长时截断：预设名可能很长，不能把布局撑开 */
+.block-h-ellipsis {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.cms {
-  display: flex;
-  gap: 1.25rem;
-  margin-top: 0.75rem;
-}
-
-.cms-item {
-  display: flex;
-  align-items: baseline;
-  gap: 0.5rem;
-}
-
-.cms-k {
-  font-size: calc(0.75rem * var(--ts));
-  color: var(--dim);
-}
-
-.cms-v {
-  font-size: calc(0.94rem * var(--ts));
-}
-
-/* ---------- 键值表 ---------- */
-.kv {
-  display: grid;
-  gap: 0.25rem;
-}
-
-.kv-row {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 1rem;
-  align-items: baseline;
-}
-
-.kv-row dt {
-  color: var(--dim);
-  font-size: calc(0.82rem * var(--ts));
-  white-space: nowrap;
-}
-
-.kv-row dd {
-  font-family: var(--mono);
-  font-variant-numeric: tabular-nums;
-  font-size: calc(0.82rem * var(--ts));
-  text-align: right;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.kv-cols {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 0.25rem 2rem;
-}
-
-/* 自适应键值表：列宽够就两列，不够就单列 */
-.kv-adaptive {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-@container (min-width: 430px) {
-  .kv-adaptive {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    column-gap: 1.5rem;
-  }
 }
 
 /* ---------- 位置 ---------- */
@@ -1013,20 +974,221 @@
   border-color: var(--amber);
 }
 
-/* ---------- 宽屏适配：超宽屏加到三列 ---------- */
-@media (min-aspect-ratio: 21/9) {
-  .p-body {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
-  }
+/* ---------- 布局编辑 ---------- */
 
-  .p-col:nth-child(2) {
-    display: contents;
-  }
+/* 编辑态：组件尺寸必须与正常态一致，所以不缩小根字号（见 useFitScale），
+   内容超高时改为滚动——编辑界面不是仪表，允许滚动条。 */
+.app.editing .fit-wrap {
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
-/* 竖屏：单列 */
-@media (max-aspect-ratio: 1/1) {
-  .p-body {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.app.editing .fit-wrap::-webkit-scrollbar {
+  display: block;
+  width: 0.5rem;
+}
+
+.app.editing .fit-wrap::-webkit-scrollbar-thumb {
+  background: var(--cell-off);
+  border-radius: 0.25rem;
+}
+
+/* 顶栏「布局」按钮的激活态：白底黑字，与其他按钮的激活规则一致 */
+.icon-btn.on {
+  background: var(--fg);
+  border-color: var(--fg);
+  color: #000000;
+}
+
+.layout-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.62rem 0.88rem;
+  padding: 0.62rem 0.88rem;
+  border: 0.0625rem solid var(--cell-off);
+  border-radius: 0.82rem;
+}
+
+.layout-bar-t {
+  font-size: calc(0.82rem * var(--ts));
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* 工具条里的控件一律不压缩：被压窄后文字会溢出到相邻控件上，看起来像重叠 */
+.layout-bar > *:not(.row-spacer),
+.row-edit-head > *:not(.row-spacer),
+.row-sel > *:not(.row-spacer) {
+  flex: none;
+}
+
+.layout-msg {
+  font-size: calc(0.75rem * var(--ts));
+  color: var(--dim);
+}
+
+.row-edit {
+  margin-bottom: 0.62rem;
+  padding: 0.5rem 0.62rem;
+  border: 0.0625rem dashed var(--cell-off);
+  border-radius: 0.62rem;
+}
+
+.row-edit-head,
+.row-sel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.62rem;
+}
+
+.row-sel {
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 0.0625rem solid var(--cell-off);
+  font-size: calc(0.75rem * var(--ts));
+  color: var(--dim);
+}
+
+.row-sel-name {
+  color: var(--fg);
+}
+
+.row-idx {
+  font-size: calc(0.75rem * var(--ts));
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+.row-name {
+  width: 9rem;
+  border: 0.0625rem solid var(--cell-off);
+  border-radius: 0.44rem;
+  background: transparent;
+  color: var(--fg);
+  font-family: var(--font);
+  font-size: calc(0.75rem * var(--ts));
+  padding: 0.25rem 0.5rem;
+  outline: none;
+}
+
+.row-name:focus {
+  border-color: var(--fg);
+}
+
+.row-ctl {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.44rem;
+  font-size: calc(0.75rem * var(--ts));
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+.row-ctl input[type='range'] {
+  width: 8rem;
+  accent-color: var(--fg);
+}
+
+.row-size-v {
+  min-width: 4.2rem;
+  color: var(--fg);
+}
+
+.row-spacer {
+  flex: 1 1 auto;
+}
+
+.row-select {
+  border: 0.0625rem solid var(--cell-off);
+  border-radius: 0.44rem;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font);
+  font-size: calc(0.75rem * var(--ts));
+  padding: 0.19rem 0.44rem;
+}
+
+.row-empty {
+  font-size: calc(0.75rem * var(--ts));
+  color: var(--dim);
+  padding: 0.5rem 0;
+}
+
+/* 编辑态下的按钮保持原样显示，但不可点：点击由外层选中组件 */
+.row-sec.editing .row {
+  opacity: 0.92;
+}
+
+/* ---------- 组件选择器 ---------- */
+.modal-picker {
+  width: min(48rem, 100%);
+  height: min(38rem, 100%);
+}
+
+.pk-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+.pk-sec + .pk-sec {
+  margin-top: 1rem;
+}
+
+.pk-sec-h {
+  font-size: calc(0.69rem * var(--ts));
+  letter-spacing: 0.14em;
+  color: var(--dim);
+  margin-bottom: 0.5rem;
+}
+
+.pk-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.pk-chip {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.44rem;
+  border: 0.0625rem solid var(--cell-off);
+  border-radius: 0.56rem;
+  background: transparent;
+  color: var(--fg);
+  font-family: var(--font);
+  font-size: calc(0.82rem * var(--ts));
+  padding: 0.38rem 0.82rem;
+  cursor: pointer;
+}
+
+.pk-chip:hover {
+  border-color: var(--fg);
+}
+
+.pk-chip.on {
+  background: var(--fg);
+  border-color: var(--fg);
+  color: #000000;
+}
+
+.pk-chip.used {
+  border-style: dashed;
+  color: var(--dim);
+  cursor: not-allowed;
+}
+
+.pk-chip em {
+  font-style: normal;
+  font-size: calc(0.69rem * var(--ts));
+  opacity: 0.75;
+}
+
+.pk-count {
+  margin-right: auto;
+  font-size: calc(0.75rem * var(--ts));
+  color: var(--dim);
 }

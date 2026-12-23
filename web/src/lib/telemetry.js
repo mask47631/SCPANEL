@@ -130,28 +130,36 @@ const MAKER = {
   TMBL: 'Tumble',
 }
 
+// [匹配规则, 完整名, 方块里显示的短名]
+// 短名统一控制在 4 个汉字以内：武器方块只有按钮那么宽，再长就出框了。
 const WEAPON_TYPE = [
-  [/LaserCannon/i, '激光炮'],
-  [/LaserRepeater/i, '激光连射炮'],
-  [/LaserScattergun/i, '激光散射炮'],
-  [/BallisticCannon/i, '弹道炮'],
-  [/BallisticRepeater/i, '弹道连射炮'],
-  [/BallisticScattergun/i, '弹道散射炮'],
-  [/MassDriver/i, '质量投射炮'],
-  [/Railgun/i, '轨道炮'],
-  [/Tachyon/i, '快子炮'],
-  [/Plasma/i, '等离子炮'],
-  [/Missile/i, '导弹'],
-  [/Torpedo/i, '鱼雷'],
-  [/Gimbal/i, '万向炮'],
-  [/Mining/i, '采矿激光'],
-  [/Salvage/i, '打捞激光'],
-  [/Tractor/i, '牵引光束'],
+  [/LaserCannon/i, '激光炮', '激光炮'],
+  [/LaserRepeater/i, '激光连射炮', '激光连射'],
+  [/LaserScattergun/i, '激光散射炮', '激光散射'],
+  [/BallisticCannon/i, '弹道炮', '弹道炮'],
+  [/BallisticRepeater/i, '弹道连射炮', '弹道连射'],
+  [/BallisticScattergun/i, '弹道散射炮', '弹道散射'],
+  [/MassDriver/i, '质量投射炮', '质量投射'],
+  [/Railgun/i, '轨道炮', '轨道炮'],
+  [/Tachyon/i, '快子炮', '快子炮'],
+  [/Plasma/i, '等离子炮', '等离子炮'],
+  [/Missile/i, '导弹', '导弹'],
+  [/Torpedo/i, '鱼雷', '鱼雷'],
+  [/Gimbal/i, '万向炮', '万向炮'],
+  [/Mining/i, '采矿激光', '采矿激光'],
+  [/Salvage/i, '打捞激光', '打捞激光'],
+  [/Tractor/i, '牵引光束', '牵引光束'],
 ]
 
-/** 从类名解析可读武器名；解析不出来时回退到类名主体 */
+/**
+ * 从类名解析可读武器名；解析不出来时回退到类名主体。
+ *
+ * name  完整名（进悬停提示）
+ * short 方块里显示的短名；认不出型号时退到厂商名，再退到类名主体
+ * size  尺寸（S1–S12），没有则为空串
+ */
 export function weaponName(raw) {
-  if (!raw || typeof raw !== 'string') return { name: '-', size: '' }
+  if (!raw || typeof raw !== 'string') return { name: '-', size: '', short: '-' }
 
   // 去掉实例后缀（末尾的长数字段）
   const core = raw.replace(/_\d{6,}$/, '')
@@ -160,23 +168,31 @@ export function weaponName(raw) {
   const head = sizeMatch ? core.slice(0, sizeMatch.index) : core
 
   const segs = head.split('_').filter(Boolean)
-  if (segs.length === 0) return { name: raw, size }
+  if (segs.length === 0) return { name: raw, size, short: raw }
 
   const maker = MAKER[segs[0].toUpperCase()]
   const rest = segs.slice(1).join('_')
 
   let type = ''
-  for (const [re, label] of WEAPON_TYPE) {
+  let short = ''
+  for (const [re, label, s] of WEAPON_TYPE) {
     if (re.test(rest)) {
       type = label
+      short = s
       break
     }
   }
 
-  if (maker && type) return { name: `${maker} ${type}`, size }
-  if (type) return { name: type, size }
-  if (maker) return { name: `${maker} ${rest || ''}`.trim(), size }
-  return { name: head || raw, size }
+  const name =
+    maker && type
+      ? `${maker} ${type}`
+      : type
+        ? type
+        : maker
+          ? `${maker} ${rest || ''}`.trim()
+          : head || raw
+
+  return { name, size, short: short || maker || head || raw }
 }
 
 /* ============================================================

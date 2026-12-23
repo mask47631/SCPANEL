@@ -441,7 +441,7 @@ export const CONDITIONAL_GROUPS = [
 ]
 
 /**
- * 系统按钮区
+ * 按钮渲染
  *
  * 三态严格互斥：
  *   激活   = 白底黑字
@@ -450,9 +450,12 @@ export const CONDITIONAL_GROUPS = [
  *
  * 危险按钮额外用红色，并走二次确认。
  * 点击只触发一次动作，不含任何循环或定时逻辑。
+ *
+ * 按钮放在哪一行由布局决定（见 Row.jsx），这里只提供单个按钮与上下文。
  */
-/** 汇总渲染按钮需要的上下文，避免两个组件各算一遍 */
-function buildCtx(frame, actions) {
+
+/** 汇总渲染按钮需要的上下文，避免每个按钮各算一遍 */
+export function buildCtx(frame, actions) {
   const vehicle = opt(frame, 'vehicle')
   const actor = opt(frame, 'actor')
   return {
@@ -476,7 +479,7 @@ function buildCtx(frame, actions) {
  * 三态严格互斥：激活＝白底黑字 / 不激活＝白描边 / 不可用＝全灰。
  * 危险按钮额外用红色，但仍受「不可用＝灰」约束。
  */
-function Button({ b, ctx, isDanger, onTrigger, onDanger, onEmote, busy }) {
+export function Button({ b, ctx, isDanger, onTrigger, onDanger, onEmote, busy, editing }) {
   // 动作必须在运行时清单里才算可用。
   // 不能用「清单为空就当作都有」兜底：游戏没连上时清单是空的，
   // 那样会让所有按钮都可点，点了发出去也没人执行。
@@ -506,7 +509,9 @@ function Button({ b, ctx, isDanger, onTrigger, onDanger, onEmote, busy }) {
     <button
       type="button"
       className={cls}
-      disabled={!available || isBusy}
+      // 编辑态下不置灰、不触发：点击由外层的行拿去做「选中组件」
+      disabled={editing ? false : !available || isBusy}
+      tabIndex={editing ? -1 : undefined}
       title={
         ctx.actionSet.size === 0
           ? '未获取到游戏动作清单（游戏未运行或遥测未连接）'
@@ -522,88 +527,19 @@ function Button({ b, ctx, isDanger, onTrigger, onDanger, onEmote, busy }) {
                 ? `${b.need}\n动作：${b.action}`
                 : b.action
       }
-      onClick={() => {
-        if (isDanger) onDanger(b)
-        else if (b.action === EMOTE_PICKER) onEmote(b)
-        else onTrigger(b.action, ctx.holdableSet.has(b.action))
-      }}
+      onClick={
+        editing
+          ? undefined
+          : () => {
+              if (isDanger) onDanger(b)
+              else if (b.action === EMOTE_PICKER) onEmote(b)
+              else onTrigger(b.action, ctx.holdableSet.has(b.action))
+            }
+      }
     >
       <Icon name={b.icon} />
       <span className="lbl">{b.label}</span>
     </button>
-  )
-}
-
-/** 常规系统按钮：即时生效的四组 + 需游戏内前置的一组 */
-export default function SystemButtons({ frame, actions, onTrigger, onEmote, busy }) {
-  const ctx = buildCtx(frame, actions)
-  const byId = new Map(BUTTONS.map((b) => [b.id, b]))
-
-  const renderGroups = (groups) =>
-    groups.map((g) => {
-      const items = g.ids.map((id) => byId.get(id)).filter(Boolean)
-      if (items.length === 0) return null
-      return (
-        <div
-          className={'btn-group' + (g.id === 'cond' ? ' btn-group-cond' : '')}
-          key={g.id}
-        >
-          <div className="btn-group-h">{g.label}</div>
-          <div className="btns">
-            {items.map((b) => (
-              <Button
-                key={b.id}
-                b={b}
-                ctx={ctx}
-                onTrigger={onTrigger}
-                onEmote={onEmote}
-                busy={busy}
-              />
-            ))}
-          </div>
-        </div>
-      )
-    })
-
-  return (
-    <>
-      {/* 第一行按钮放大 50%，是最常用的一排 */}
-      <div className="btn-groups btn-groups-lg">{renderGroups(GROUPS)}</div>
-      <div className="btn-groups btn-groups-row2">
-        {renderGroups(ROW2_GROUPS)}
-        {renderGroups(CONDITIONAL_GROUPS)}
-      </div>
-    </>
-  )
-}
-
-/**
- * 危险操作按钮。
- * 单独成区放在面板底部，离常用按钮远，降低误点概率；
- * 点击后走两步确认，确认完成才真正触发。
- */
-export function DangerButtons({ frame, actions, dangerous, onDanger, busy }) {
-  const ctx = buildCtx(frame, actions)
-  const dangerSet = new Set(dangerous || [])
-
-  return (
-    <div className="btn-groups btn-groups-center">
-      <div className="btn-group btn-group-danger">
-        <div className="btn-group-h btn-group-h-danger">危险操作 · 需二次确认</div>
-        <div className="btns">
-          {DANGER_BUTTONS.map((b) => (
-            <Button
-              key={b.id}
-              b={b}
-              ctx={ctx}
-              isDanger={dangerSet.has(b.action)}
-              onDanger={onDanger}
-              busy={busy}
-            />
-          ))}
-        </div>
-      </div>
-    </div>
   )
 }
 

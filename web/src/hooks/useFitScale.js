@@ -16,13 +16,27 @@ import { useEffect, useRef } from 'react'
  *      面板节点尚未挂载；一次性取 ref 会让缩放永远不生效。
  *   2. 复位测量之后**必须无条件写回**。曾经因为「值没变就提前返回」
  *      导致字号停在复位后的未缩放状态，缩放等于只生效了一瞬间。
+ *
+ * enabled 为 false 时冻结根字号（编辑态用）：
+ *   编辑条会让内容变高，一旦重新测量，按钮和方块就跟着变小，
+ *   与正常态对不上——摆布局时看到的尺寸就不是实际尺寸了。
+ *   所以编辑态沿用正常态最近一次算出的字号、不再测量，
+ *   多出来的编辑条改为滚动，见 app.css 的 .app.editing。
  */
-export default function useFitScale() {
+export default function useFitScale(enabled = true) {
   const wrapRef = useRef(null)
   const innerRef = useRef(null)
+  // 最近一次算出来的根字号。编辑态要沿用它，而不是回到 CSS 基准：
+  // 回到基准会让按钮和方块比正常态大一圈，摆布局时看到的就不是实际尺寸。
+  const appliedRef = useRef('')
 
   useEffect(() => {
     const root = document.documentElement
+    if (!enabled) {
+      root.style.fontSize = appliedRef.current
+      return
+    }
+
     let applied = ''
 
     const measure = () => {
@@ -53,6 +67,7 @@ export default function useFitScale() {
       // 复位与写回在同一同步任务内完成，中间不会重绘，所以没有闪烁。
       root.style.fontSize = next
       applied = next
+      appliedRef.current = next
     }
 
     measure()
@@ -67,7 +82,7 @@ export default function useFitScale() {
       window.removeEventListener('orientationchange', measure)
       root.style.fontSize = ''
     }
-  }, [])
+  }, [enabled])
 
   return { wrapRef, innerRef }
 }

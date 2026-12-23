@@ -30,9 +30,21 @@ function arc(startDeg, endDeg) {
   return `M ${x1.toFixed(2)} ${y1.toFixed(2)} A ${R} ${R} 0 ${large} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`
 }
 
+/**
+ * 读数按字符数降字号。
+ *
+ * 环的内圈直径只有方块的一半多一点，「100%」四个字用正常字号会压到环上、
+ * 甚至出框——之前就是这样。字号必须跟着字符数走，而不是固定一个值。
+ */
+function valClass(text) {
+  const len = text.length
+  return len >= 5 ? ' xs' : len === 4 ? ' s' : ''
+}
+
 function Ring({ label, r, segments, digits = 0 }) {
   const na = r === undefined
   const pct = na ? 0 : Math.max(0, Math.min(1, r))
+  const text = na ? '-' : fmtPct(pct, digits)
 
   let shapes
   if (segments) {
@@ -64,7 +76,7 @@ function Ring({ label, r, segments, digits = 0 }) {
         <svg viewBox="0 0 100 100" className="ring-svg" aria-hidden="true">
           {shapes}
         </svg>
-        <span className="ring-val num">{na ? '-' : fmtPct(pct, digits)}</span>
+        <span className={'ring-val num' + (na ? '' : valClass(text))}>{text}</span>
       </div>
       <span className="ring-lbl">{label}</span>
     </div>
@@ -84,4 +96,12 @@ export function ContRing({ label, value, digits = 0 }) {
 /** 连续圆环：Gauge 结构（生命、氧气、饱食、口渴） */
 export function GaugeRing({ label, gauge, digits = 0 }) {
   return <Ring label={label} r={gaugeRatio(gauge)} digits={digits} />
+}
+
+/**
+ * 按已经算好的比例渲染。
+ * 布局里的圆环组件用这个：取数在 lib/widgets.js，渲染只认比例。
+ */
+export function RatioRing({ label, r, segments, digits = 0 }) {
+  return <Ring label={label} r={r} segments={segments} digits={digits} />
 }
