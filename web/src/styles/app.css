@@ -214,9 +214,88 @@
   padding: 0.25rem 0;
 }
 
-.bars {
-  display: grid;
+/* ---------- 圆环量表 ----------
+   尺寸与按钮一致（--btn），外观也是圆角方形，
+   但用 --val 蓝色与按钮的白色区分：按钮能按，圆环只能看。 */
+.rings {
+  display: flex;
+  flex-wrap: wrap;
   gap: 0.62rem;
+}
+
+/* 整体就是一块按钮大小的圆角方块：环在上、标签在下，都在里面——
+   与按钮的结构完全一致，只有颜色不同（按钮白、圆环蓝）。 */
+.ring {
+  width: var(--btn);
+  height: var(--btn);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 0.44rem;
+  border: 0.094rem solid var(--val);
+  border-radius: var(--r-btn);
+}
+
+.ring-box {
+  position: relative;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ring-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.ring-svg path,
+.ring-svg circle {
+  fill: none;
+  stroke-width: 9;
+  stroke-linecap: butt;
+}
+
+.ring-track {
+  stroke: var(--val-dim);
+}
+
+.ring-off {
+  stroke: var(--val-dim);
+}
+
+.ring-on {
+  stroke: var(--val);
+}
+
+.ring-val {
+  position: relative;
+  font-size: calc(0.82rem * var(--ts));
+  color: var(--val);
+  text-align: center;
+  line-height: 1;
+}
+
+.ring-lbl {
+  font-size: calc(0.69rem * var(--ts));
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+/* 无数据：环与读数一起压暗，与真实 0% 区分 */
+.ring.na {
+  border-color: var(--val-dim);
+}
+
+.ring.na .ring-val {
+  color: var(--dim);
 }
 
 /* ---------- 按钮分组 ---------- */

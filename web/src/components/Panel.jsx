@@ -1,7 +1,7 @@
 import { opt, splitShipName, enumName } from '../lib/telemetry'
 import Annunciator from './Annunciator'
 import SystemButtons, { DangerButtons, shipChips } from './SystemButtons'
-import SegBar, { ContBar, GaugeBar } from './Bars'
+import SegRing, { ContRing, GaugeRing } from './Bars'
 import Weapons from './Weapons'
 import { FlightEnv, Location, Account, Contract, Performance } from './InfoBlocks'
 
@@ -89,22 +89,22 @@ export default function Panel({ frame, actions, dangerous, onTrigger, onDanger, 
           {/* 无载具时各条显示 '-'，条本身压暗，高度不变 */}
           <div className="block">
             <div className="block-h">可调量</div>
-            <div className="bars">
-              <SegBar label="护盾" value={opt(shields, 'level')} cells={40} />
-              <SegBar label="氢燃料" value={opt(inst, 'hydrogen_fuel')} cells={24} />
-              <SegBar label="量子燃料" value={opt(inst, 'quantum_fuel')} cells={12} />
-              <SegBar label="推进储备" value={opt(inst, 'boost', 'reserves')} cells={10} />
+            <div className="rings">
+              <SegRing label="护盾" value={opt(shields, 'level')} cells={40} />
+              <SegRing label="氢燃料" value={opt(inst, 'hydrogen_fuel')} cells={24} />
+              <SegRing label="量子燃料" value={opt(inst, 'quantum_fuel')} cells={12} />
+              <SegRing label="推进储备" value={opt(inst, 'boost', 'reserves')} cells={10} />
             </div>
           </div>
 
           <div className="block">
             <div className="block-h">不可调量</div>
-            <div className="bars">
-              <ContBar label="船体" value={opt(vehicle, 'state', 'health')} />
-              <GaugeBar label="生命" gauge={opt(vitals, 'health')} />
-              <GaugeBar label="氧气" gauge={opt(vitals, 'oxygen')} />
-              <GaugeBar label="饱食" gauge={opt(vitals, 'hunger')} />
-              <GaugeBar label="口渴" gauge={opt(vitals, 'thirst')} />
+            <div className="rings">
+              <ContRing label="船体" value={opt(vehicle, 'state', 'health')} />
+              <GaugeRing label="生命" gauge={opt(vitals, 'health')} />
+              <GaugeRing label="氧气" gauge={opt(vitals, 'oxygen')} />
+              <GaugeRing label="饱食" gauge={opt(vitals, 'hunger')} />
+              <GaugeRing label="口渴" gauge={opt(vitals, 'thirst')} />
             </div>
           </div>
 

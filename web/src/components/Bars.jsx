@@ -1,65 +1,87 @@
-import { opt, gaugeRatio, ratio, fmtPct } from '../lib/telemetry'
+import { gaugeRatio, ratio, fmtPct } from '../lib/telemetry'
 
 /**
- * 分段条：可调量
- * 格宽固定，格数按指标定 —— 条的长度反映精度差异。
- * r 为 undefined（无数据）时整条压暗，读数显示 '-'，与真实 0% 区分。
+ * 圆环量表
+ *
+ * 尺寸与按钮一致（--btn），外观也是圆角方形，
+ * 但用**不同颜色**与按钮区分：按钮是「能按的」，圆环是「只能看的」。
+ *
+ * 两种语义沿用之前定的规则：
+ *   segments 有值 → 分段圆环（可调量：护盾、燃料、推进储备）
+ *   segments 为空 → 连续圆环（不可调量：船体、生命、氧气、饱食、口渴）
+ *
+ * 无数据（r === undefined）时环全暗、中间显示 '-'，
+ * 与真实的 0% 区分开——proto3 零值不发送，缺字段不等于 0。
  */
-export default function SegBar({ label, value, cells = 20, digits = 0 }) {
-  const r = ratio(value)
-  const na = r === undefined
-  const on = na ? 0 : Math.round(r * cells)
 
-  const items = []
-  for (let i = 0; i < cells; i++) {
-    items.push(<i key={i} className={i < on ? 'on' : undefined} />)
+const CX = 50
+const CY = 50
+const R = 38
+
+/** 生成一段圆弧路径。角度以度计，-90 为正上方。 */
+function arc(startDeg, endDeg) {
+  const s = (startDeg * Math.PI) / 180
+  const e = (endDeg * Math.PI) / 180
+  const x1 = CX + R * Math.cos(s)
+  const y1 = CY + R * Math.sin(s)
+  const x2 = CX + R * Math.cos(e)
+  const y2 = CY + R * Math.sin(e)
+  const large = endDeg - startDeg > 180 ? 1 : 0
+  return `M ${x1.toFixed(2)} ${y1.toFixed(2)} A ${R} ${R} 0 ${large} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`
+}
+
+function Ring({ label, r, segments, digits = 0 }) {
+  const na = r === undefined
+  const pct = na ? 0 : Math.max(0, Math.min(1, r))
+
+  let shapes
+  if (segments) {
+    // 分段：每段之间留缝，填充段数 = round(比例 × 段数)
+    const step = 360 / segments
+    const gap = step * 0.22
+    const on = na ? 0 : Math.round(pct * segments)
+    shapes = []
+    for (let i = 0; i < segments; i++) {
+      const a0 = -90 + i * step + gap / 2
+      const a1 = -90 + (i + 1) * step - gap / 2
+      shapes.push(
+        <path key={i} d={arc(a0, a1)} className={i < on ? 'ring-on' : 'ring-off'} />
+      )
+    }
+  } else {
+    // 连续：底环 + 按比例的弧。满圈时用 circle，避免 360° 弧不渲染。
+    shapes = [<circle key="track" cx={CX} cy={CY} r={R} className="ring-track" />]
+    if (pct >= 0.999) {
+      shapes.push(<circle key="on" cx={CX} cy={CY} r={R} className="ring-on" />)
+    } else if (pct > 0) {
+      shapes.push(<path key="on" d={arc(-90, -90 + pct * 360)} className="ring-on" />)
+    }
   }
 
   return (
-    <div className="seg-row">
-      <span className="k">{label}</span>
-      <div className={'seg' + (na ? ' na' : '')}>{items}</div>
-      <span className={'v' + (na ? ' na' : '')}>{na ? '-' : fmtPct(r, digits)}</span>
+    <div className={'ring' + (na ? ' na' : '')}>
+      <div className="ring-box">
+        <svg viewBox="0 0 100 100" className="ring-svg" aria-hidden="true">
+          {shapes}
+        </svg>
+        <span className="ring-val num">{na ? '-' : fmtPct(pct, digits)}</span>
+      </div>
+      <span className="ring-lbl">{label}</span>
     </div>
   )
 }
 
-/**
- * 连续条：不可调量
- * 船体、生命、氧气等玩家无法直接调节的量，用连续填充。
- */
-export function ContBar({ label, value, digits = 0, suffix = '%' }) {
-  const r = ratio(value)
-  const na = r === undefined
-
-  return (
-    <div className="bar-row">
-      <span className="k">{label}</span>
-      <div className="bar">
-        <i style={{ width: na ? '0%' : (r * 100).toFixed(2) + '%' }} />
-      </div>
-      <span className="v">{na ? '-' : (r * 100).toFixed(digits) + suffix}</span>
-    </div>
-  )
+/** 分段圆环：可调量（护盾、燃料、推进储备） */
+export default function SegRing({ label, value, cells = 20, digits = 0 }) {
+  return <Ring label={label} r={ratio(value)} segments={cells} digits={digits} />
 }
 
-/**
- * Gauge 结构的连续条（health / oxygen 等）。
- *
- * 读数统一用百分比：Gauge 的 max 语义不统一（体温 max=100 其实是摄氏度），
- * 显示 "100 / 100" 既啰嗦又容易误读。百分比对所有生命体征都成立。
- */
-export function GaugeBar({ label, gauge, digits = 0 }) {
-  const r = gaugeRatio(gauge)
-  const na = r === undefined
+/** 连续圆环：不可调量（船体等，值是 0–1 的比例） */
+export function ContRing({ label, value, digits = 0 }) {
+  return <Ring label={label} r={ratio(value)} digits={digits} />
+}
 
-  return (
-    <div className="bar-row">
-      <span className="k">{label}</span>
-      <div className="bar">
-        <i style={{ width: na ? '0%' : (r * 100).toFixed(2) + '%' }} />
-      </div>
-      <span className={'v' + (na ? ' na' : '')}>{na ? '-' : fmtPct(r, digits)}</span>
-    </div>
-  )
+/** 连续圆环：Gauge 结构（生命、氧气、饱食、口渴） */
+export function GaugeRing({ label, gauge, digits = 0 }) {
+  return <Ring label={label} r={gaugeRatio(gauge)} digits={digits} />
 }
