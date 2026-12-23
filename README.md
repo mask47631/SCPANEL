@@ -1,19 +1,67 @@
 # SCPANEL
 
-星际公民（Star Citizen）遥测面板 —— 一个把游戏官方 Telemetry 接口桥接给网页的 Windows 程序。
+星际公民（Star Citizen）遥测面板 —— 把游戏官方 Telemetry 接口的数据变成一块可以在浏览器里看的仪表，并提供常用的系统按钮。
 
 > **非官方项目。** 与 Cloud Imperium Games 及 Roberts Space Industries 无关，
 > 未获其认可或支持。Star Citizen 是 Cloud Imperium Rights LLC 的商标。
 
-## 工作方式
+## 能做什么
 
-```
-游戏客户端 ──gRPC──> SCPANEL.exe ──WebSocket──> 网页（内嵌 / GitHub Pages）
-  127.0.0.1:2942      桥接层，多网页扇出         scpanel.lonisle.com
-```
+- **看数据**：护盾、燃料、船体、生命、氧气、武器状态、飞行与环境、账户、性能，全部实时刷新。
+- **按按钮**：电源、护盾、推进、武器、起落架、灯光、舱门、主模式、扫描、表情等常用操作。
+- **多设备同时看**：手机、平板、另一台电脑连同一个 exe，数据同步。
+- **自己摆界面**：想放几行、每行放什么、按钮多大，都由你决定。
+- **危险操作有保险**：自毁、弹射、全船断电等用红色标出，必须两步确认才会触发。
 
-浏览器无法直连游戏的 gRPC 服务，所以由 exe 做桥接：维持一条到游戏的遥测流，
-再扇出给任意多个网页，同时把网页上玩家主动发起的动作转回游戏。
+## 三步开始
+
+1. 从 [Releases](https://github.com/mask47631/SCPANEL/releases/latest) 下载最新的 `scpanel.exe`，放到任意目录。
+2. 游戏内开启遥测：**Options → Comms, FOIP, VR & Head Tracking → Game Telemetry = Yes**
+   （需要用按钮触发动作时，同时开启 **Game Telemetry Actions**）。
+3. 双击运行 `scpanel.exe`。窗口里会显示访问地址和访问令牌，用浏览器打开地址、填入令牌即可。
+
+游戏没运行或遥测没开启时，面板照常显示，但所有按钮会置灰——这是正常现象。
+
+## 界面
+
+面板由「行」组成，每行放一串组件，组件有四种：
+
+| 组件 | 说明 |
+| --- | --- |
+| 按钮 | 白色的可以按，蓝色的只能看 |
+| 圆环量表 | 护盾、燃料、船体、生命等 |
+| 数值方块 | 速度、高度、过载、FPS 等单项数值 |
+| 整块区块 | 告警灯、武器、位置、追踪合约 |
+
+放不下时自动换到下一行，不会拆开组件。
+
+### 自己摆布局
+
+点右上角的**布局**按钮（三个方块的图标）进入编辑模式：
+
+- **调大小**：顶部的全局滑块统一控制所有行的按钮大小；取消某一行的「跟随全局」后，可以单独调这一行。
+- **加组件**：点行头的「+ 组件」，在弹窗里按分类勾选，一次性加进这一行。同一个组件只能出现在一行。
+- **调整顺序**：点一下组件选中，然后用「前移 / 后移」调行内顺序，或用「移到」挪到别的行；组件右上角的 × 直接移除。
+- **管理行**：行头可以改行名、上移、下移、删除；工具条上的「+ 添加一行」新增空行。
+- **备份**：「导出 / 导入」可以把布局存成 JSON 文件，「恢复默认」回到出厂布局（要点两次确认）。
+
+编辑模式下按钮**不会**触发任何游戏动作，放心摆。布局保存在当前浏览器里，换浏览器或清空数据会回到默认布局。
+
+危险按钮也可以移进任意一行，红色和两步确认不变；没被放进任何一行的危险按钮会留在面板底部。
+
+### 设置
+
+右上角的设置里可以注入自定义 CSS / JS（只在你自己的设备上生效），也可以查看连接信息、断开重连。
+
+## 常见问题
+
+**端口被占用？** exe 会自动顺延到下一个端口，以窗口里显示的地址为准。
+
+**想用手机或平板看？** exe 默认监听 `0.0.0.0`，同一局域网内用窗口里显示的局域网地址访问即可。
+
+**用网页版 `https://scpanel.lonisle.com/`？** 页面本身不连游戏，仍需先在本机运行 exe。浏览器会要求授权「本地网络访问」，并且地址必须填 IP 字面量、不能填域名；Safari 不支持这条路径。
+
+**怎么更新？** exe 启动时会检查 GitHub 上是否有新版本，只在窗口里提示，不会自动下载或替换。
 
 ## 边界
 
@@ -25,104 +73,11 @@
 - 写接口只暴露官方列出的非战斗动作（官方已排除开火、导弹、锁定等）
 - 功率分配（power triangle）官方接口未提供，因此不支持
 
-危险动作（自毁、弹射、全船断电、舱门舱口解锁等）在界面上用红色标出，
-需要两步确认后才触发；exe 侧强制校验确认标记，前端无法绕过。
+危险动作在界面上用红色标出，需要两步确认后才触发；exe 侧强制校验确认标记，网页端无法绕过。
 
-## 使用
+## 开发
 
-1. 游戏内开启遥测：**Options → Comms, FOIP, VR & Head Tracking → Game Telemetry = Yes**
-   （需要触发动作时同时开启 **Game Telemetry Actions**）
-2. 启动 `scpanel.exe`，窗口会显示监听地址与访问令牌
-3. 浏览器打开 `http://127.0.0.1:8787/`，填入令牌连接
-
-局域网或 GitHub Pages 访问需要 exe 监听 `0.0.0.0`（默认）。
-
-> 浏览器限制：HTTPS 页面访问本地地址需要授权「本地网络访问」。
-> 网页必须填 IP 字面量，不能填域名。Safari 不支持该路径。
-
-## 构建
-
-需要 Go 1.26+ 与 Node 22+。
-
-```bash
-# 前端（产物会被内嵌进 exe）
-cd web
-npm ci
-npm run build
-
-# exe（版本号自动取最近的 git 标签）
-cd ..
-./scripts/build.sh
-```
-
-也可以手动指定版本：
-
-```bash
-go build -ldflags="-s -w -H=windowsgui -X main.version=0.1.7" -o scpanel.exe ./cmd/scpanel
-```
-
-**不传 `-X main.version` 时版本显示为 `dev`** —— 这是有意为之，
-避免本地构建显示一个与实际发布版本不符的旧版本号。
-
-`-H=windowsgui` 把可执行文件切成 GUI 子系统，双击运行时不会再弹出一个 CMD 窗口。
-调试时如果想在终端里看日志，去掉这个参数即可（exe 窗口内的日志面板不受影响）。
-
-### 图标
-
-exe 的图标来自 `assets/icon.ico`，已通过 `cmd/scpanel/rsrc_windows_amd64.syso`
-嵌入二进制（提交在仓库里，构建时无需额外工具）。窗口标题栏与任务栏图标
-由 `internal/ui/win.go` 在注册窗口类时从该资源加载。
-
-网站图标是 `web/public/icon.svg`，两者同款。改动图标后需要重新生成资源：
-
-```bash
-# 1. 把 icon.svg 渲染成多尺寸 PNG（需要 Playwright 或任意 SVG 渲染工具）
-# 2. 打包成 ico
-go run -tags mkico ./tools/mkico assets/icon.ico assets/icon-png/icon-*.png
-# 3. 生成资源文件
-go install github.com/akavel/rsrc@latest
-rsrc -ico assets/icon.ico -o cmd/scpanel/rsrc_windows_amd64.syso
-```
-
-`internal/pb/` 下的 gRPC 代码已随仓库提交，克隆后无需 protoc 即可编译。
-如需重新生成（官方 SDK 更新后）：
-
-```bash
-protoc -I proto \
-  --go_out=internal/pb --go_opt=paths=source_relative \
-  --go_opt=Msc/game/telemetry/v1/api.proto=scpanel/internal/pb/telemetryv1 \
-  --go_opt=Msc/game/telemetry/v1/types.proto=scpanel/internal/pb/telemetryv1 \
-  --go-grpc_out=internal/pb --go-grpc_opt=paths=source_relative \
-  --go-grpc_opt=Msc/game/telemetry/v1/api.proto=scpanel/internal/pb/telemetryv1 \
-  --go-grpc_opt=Msc/game/telemetry/v1/types.proto=scpanel/internal/pb/telemetryv1 \
-  proto/sc/game/telemetry/v1/api.proto proto/sc/game/telemetry/v1/types.proto
-```
-
-## 发布
-
-推送 `v*` 标签触发打包与 Release：
-
-```bash
-git tag v0.1.0
-git push origin v0.1.0
-```
-
-`main` 分支推送时自动部署前端到 GitHub Pages（域名 `scpanel.lonisle.com`）。
-
-## 开发工具
-
-`cmd/probe`（遥测探测）与 `cmd/shot`（窗口截图）带 build tag，不参与主构建：
-
-```bash
-go build -tags probe -o probe.exe ./cmd/probe   # SC_PASS=<遥测口令> ./probe.exe -actions
-go build -tags shot  -o shot.exe  ./cmd/shot    # ./shot.exe -list
-```
-
-`tools/verify` 用来验证发布版的两个硬要求——双击启动不弹 CMD 窗口、窗口图标已加载：
-
-```bash
-go run -tags verify ./tools/verify ./scpanel.exe
-```
+想自己构建或改代码，看 [开发文档](docs/DEVELOPMENT.md)。
 
 ## 许可
 
